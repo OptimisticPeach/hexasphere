@@ -6,7 +6,7 @@
 /// Barycentric coordinates.
 ///
 /// The third coordinate can be built by subtracting the other two from 1.
-pub struct BaryCoords(pub f64, pub f64);
+pub struct BaryCoords(pub f32, pub f32);
 
 /// Barycentric indices; integers which index into the points.
 ///
@@ -84,8 +84,8 @@ impl BaryGen {
         let coord_2_num = diff * (x + self.m) - self.m * y;
 
         BaryCoords(
-            coord_1_num as f64 / self.denominator as f64,
-            coord_2_num as f64 / self.denominator as f64,
+            coord_1_num as f32 / self.denominator as f32,
+            coord_2_num as f32 / self.denominator as f32,
         )
     }
 
