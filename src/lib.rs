@@ -68,10 +68,12 @@ use slice::*;
 #[cfg(feature = "adjacency")]
 pub use adjacency::*;
 
+pub mod barycentric_generators;
 pub mod interpolation;
 mod math;
 pub mod shapes;
 mod slice;
+
 ///
 /// Defines the geometry of the shape to be subdivided, and the functions
 /// used in interpolation.
