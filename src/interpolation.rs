@@ -144,7 +144,7 @@ impl Interpolator<Vec3A> for SphericalInterpolator {
         let dot = dir.dot(orig);
         let dir2 = dir.dot(dir);
 
-        let time = (-dot + (dot * dot - dir2 * (orig.dot(orig) - 1.0))) / dir2;
+        let time = (-dot + (dot * dot - dir2 * (orig.dot(orig) - 1.0)).sqrt()) / dir2;
 
         // Now the result is that point on the line, normalize to reduce
         // numerical error.
