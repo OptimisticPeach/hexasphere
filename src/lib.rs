@@ -69,6 +69,8 @@ type Map<K, V> = alloc::collections::BTreeMap<K, V>;
 
 use alloc::vec::Vec;
 
+use crate::barycentric_generators::{BaryCoords, BaryIndex};
+
 pub mod barycentric_generators;
 pub mod interpolation;
 // mod math;
@@ -88,13 +90,83 @@ struct SeenEdge {
     index_y: i32,
 }
 
+impl SeenEdge {
+    fn new_relative_to(
+        idx: BaryIndex,
+        related: barycentric_generators::RelatedVertex,
+        [i0, i1, i2]: [u32; 3],
+    ) -> Self {
+        match related {
+            barycentric_generators::RelatedVertex::P0 => SeenEdge {
+                start: i1,
+                end: i2,
+
+                index_x: idx.x,
+                index_y: idx.y,
+            },
+
+            barycentric_generators::RelatedVertex::P1 => SeenEdge {
+                start: i2,
+                end: i0,
+                index_x: idx.x,
+                index_y: idx.y,
+            },
+
+            barycentric_generators::RelatedVertex::P2 => SeenEdge {
+                start: i0,
+                end: i1,
+                index_x: idx.x,
+                index_y: idx.y,
+            },
+        }
+    }
+
+    fn transpose(self, interpolation_params: barycentric_generators::BaryGen) -> Self {
+        let existing = BaryIndex::new(self.index_x, self.index_y);
+
+        let swapped = interpolation_params.reindex_permutation([1, 0, 2], existing);
+
+        Self {
+            start: self.end,
+            end: self.start,
+
+            index_x: swapped.x,
+            index_y: swapped.y,
+        }
+    }
+    fn transpose_start_end(self) -> Self {
+        Self {
+            start: self.end,
+            end: self.start,
+            ..self
+        }
+    }
+}
+
+fn normalize_index(
+    idx: BaryIndex,
+    interpolation_params: barycentric_generators::BaryGen,
+    related: barycentric_generators::RelatedVertex,
+) -> BaryIndex {
+    match related {
+        // We use P2 by default, i.e. we use edges relative to P0 and P1.
+        barycentric_generators::RelatedVertex::P2 => idx,
+
+        barycentric_generators::RelatedVertex::P0 => {
+            interpolation_params.reindex_permutation([1, 2, 0], idx)
+        }
+        barycentric_generators::RelatedVertex::P1 => {
+            interpolation_params.reindex_permutation([2, 0, 1], idx)
+        }
+    }
+}
+
 pub fn generate_subdivided_points<I: interpolation::Interpolator<T>, T: Clone>(
     values: &[T],
     triangles: &[[u32; 3]],
     interpolation_params: barycentric_generators::BaryGen,
 ) -> Vec<T> {
     let mut seen_edges = Set::<SeenEdge>::new();
-    let mut seen_vertices = Set::<u32>::new();
 
     let mut interior_coords = Vec::new();
     let mut edge_data = Vec::new();
@@ -109,17 +181,7 @@ pub fn generate_subdivided_points<I: interpolation::Interpolator<T>, T: Clone>(
             // we use to do the search into indices relative to the two edges not
             // used by this one.
             barycentric_generators::RelationMode::SharedEdge => {
-                let normalized_idx = match related.unwrap() {
-                    // We use P2 by default, i.e. we use edges relative to P0 and P1.
-                    barycentric_generators::RelatedVertex::P2 => idx,
-
-                    barycentric_generators::RelatedVertex::P0 => {
-                        interpolation_params.reindex_permutation([1, 2, 0], idx)
-                    }
-                    barycentric_generators::RelatedVertex::P1 => {
-                        interpolation_params.reindex_permutation([2, 0, 1], idx)
-                    }
-                };
+                let normalized_idx = normalize_index(idx, interpolation_params, related.unwrap());
 
                 edge_data.push((
                     normalized_idx,
@@ -131,9 +193,9 @@ pub fn generate_subdivided_points<I: interpolation::Interpolator<T>, T: Clone>(
         }
     }
 
-    let mut points = Vec::new();
+    let mut points = values.to_vec();
 
-    for &[i0, i1, i2] in triangles {
+    for &tri @ [i0, i1, i2] in triangles {
         let interpolator = I::new(
             values[i0 as usize].clone(),
             values[i1 as usize].clone(),
@@ -145,58 +207,264 @@ pub fn generate_subdivided_points<I: interpolation::Interpolator<T>, T: Clone>(
         }
 
         for &(normalized_idx, coords, related) in &edge_data {
-            let mut entry = match related {
-                barycentric_generators::RelatedVertex::P0 => SeenEdge {
-                    start: i1,
-                    end: i2,
-
-                    index_x: normalized_idx.x,
-                    index_y: normalized_idx.y,
-                },
-
-                barycentric_generators::RelatedVertex::P1 => SeenEdge {
-                    start: i2,
-                    end: i0,
-                    index_x: normalized_idx.x,
-                    index_y: normalized_idx.y,
-                },
-
-                barycentric_generators::RelatedVertex::P2 => SeenEdge {
-                    start: i0,
-                    end: i1,
-                    index_x: normalized_idx.x,
-                    index_y: normalized_idx.y,
-                },
-            };
+            let entry = SeenEdge::new_relative_to(normalized_idx, related, tri);
 
             if seen_edges.contains(&entry) {
                 continue;
             } else {
-                std::mem::swap(&mut entry.start, &mut entry.end);
-
-                let idx = interpolation_params.reindex_permutation([1, 0, 2], normalized_idx);
-
-                entry.index_x = idx.x;
-                entry.index_y = idx.y;
-
-                seen_edges.insert(entry);
+                seen_edges.insert(entry.transpose(interpolation_params));
             }
 
             points.push(interpolator.interpolate(coords));
         }
-
-        if seen_vertices.insert(i0) {
-            points.push(values[i0 as usize].clone());
-        }
-
-        if seen_vertices.insert(i1) {
-            points.push(values[i1 as usize].clone());
-        }
-
-        if seen_vertices.insert(i2) {
-            points.push(values[i2 as usize].clone());
-        }
     }
 
     points
+}
+
+pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
+    values: &[T],
+    triangles: &[[u32; 3]],
+    interpolation_params: barycentric_generators::BaryGen,
+) -> (Vec<T>, Vec<[u32; 3]>) {
+    const NEIGHBOURING_DELTAS: [BaryIndex; 6] = [
+        BaryIndex::new(-1, 1),
+        BaryIndex::new(0, 1),
+        BaryIndex::new(1, 0),
+        BaryIndex::new(1, -1),
+        BaryIndex::new(0, -1),
+        BaryIndex::new(-1, 0),
+    ];
+
+    let mut seen_edges = Map::<SeenEdge, u32>::new();
+    let mut seen_vertices = Map::<u32, u32>::new();
+
+    let mut pending_across_edges = Map::<SeenEdge, u32>::new();
+
+    #[derive(Copy, Clone)]
+    enum SeenOrConcrete {
+        Seen(SeenEdge),
+        Concrete(u32),
+    }
+
+    let mut pending_triangles = Vec::<(u32, SeenOrConcrete, SeenOrConcrete)>::new();
+
+    let mut interior_coords_indices = Vec::new();
+    let mut edge_data = Vec::new();
+
+    for (idx, mode, related) in interpolation_params.all_indices_with_relations() {
+        match mode {
+            barycentric_generators::RelationMode::Mine => {
+                interior_coords_indices.push((
+                    interpolation_params.bary_index_to_coord(idx),
+                    idx.to_array(),
+                ));
+            }
+
+            // To be able to reliably find shared edges, we'll remap the indices
+            // we use to do the search into indices relative to the two edges not
+            // used by this one.
+            barycentric_generators::RelationMode::SharedEdge => {
+                let normalized_idx = normalize_index(idx, interpolation_params, related.unwrap());
+
+                edge_data.push((
+                    normalized_idx,
+                    interpolation_params.bary_index_to_coord(idx),
+                    related.unwrap(),
+                    idx.to_array(),
+                ))
+            }
+            _ => {}
+        }
+    }
+
+    let mut points = Vec::new();
+
+    // Map from "bary index" into point index in buffer
+    let mut indices_map = Map::<[i32; 2], u32>::new();
+
+    let mut result_triangles = Vec::new();
+
+    for &tri @ [i0, i1, i2] in triangles {
+        indices_map.clear();
+
+        let interpolator = I::new(
+            values[i0 as usize].clone(),
+            values[i1 as usize].clone(),
+            values[i2 as usize].clone(),
+        );
+
+        for &(coords, idx) in &interior_coords_indices {
+            let point_idx = points.len() as u32;
+
+            points.push(interpolator.interpolate(coords));
+
+            indices_map.insert(idx, point_idx);
+        }
+
+        for &(normalized_idx, coords, related, orig_idx) in &edge_data {
+            let entry = SeenEdge::new_relative_to(normalized_idx, related, tri);
+
+            if let Some(&idx) = seen_edges.get(&entry) {
+                indices_map.insert(orig_idx, idx);
+                continue;
+            }
+
+            let point_idx = points.len() as u32;
+
+            seen_edges.insert(entry.transpose(interpolation_params), point_idx);
+
+            points.push(interpolator.interpolate(coords));
+
+            indices_map.insert(orig_idx, point_idx);
+        }
+
+        let i0_index;
+        if let Some(&idx) = seen_vertices.get(&i0) {
+            i0_index = idx;
+        } else {
+            i0_index = points.len() as u32;
+            seen_vertices.insert(i0, i0_index);
+            points.push(values[i0 as usize].clone());
+        }
+
+        let i1_index;
+        if let Some(&idx) = seen_vertices.get(&i1) {
+            i1_index = idx;
+        } else {
+            i1_index = points.len() as u32;
+            seen_vertices.insert(i1, i1_index);
+            points.push(values[i1 as usize].clone());
+        }
+
+        let i2_index;
+        if let Some(&idx) = seen_vertices.get(&i2) {
+            i2_index = idx;
+        } else {
+            i2_index = points.len() as u32;
+            seen_vertices.insert(i2, i2_index);
+            points.push(values[i2 as usize].clone());
+        }
+
+        let (bary_index_0, bary_index_1, bary_index_2) = interpolation_params.all_vertex_indices();
+
+        indices_map.insert(bary_index_0.to_array(), i0_index);
+        indices_map.insert(bary_index_1.to_array(), i1_index);
+        indices_map.insert(bary_index_2.to_array(), i2_index);
+
+        for idx in interior_coords_indices
+            .iter()
+            .map(|v| &v.1)
+            .chain(edge_data.iter().map(|v| &v.3))
+        {
+            let &my_place = indices_map.get(idx).unwrap();
+
+            let idx = BaryIndex::from_array(*idx);
+            let neighbours = NEIGHBOURING_DELTAS.map(|v| idx + v);
+
+            let mut to_add = [false, false, false];
+
+            let mut make_query = |idx: BaryIndex| {
+                let relation = interpolation_params.index_relation(idx);
+
+                assert!(matches!(
+                    relation.mode,
+                    barycentric_generators::RelationMode::Vertex
+                        | barycentric_generators::RelationMode::BeyondEdge
+                ));
+
+                to_add[relation.vertex.unwrap() as usize] |= true;
+
+                SeenEdge::new_relative_to(
+                    normalize_index(
+                        relation.index,
+                        interpolation_params,
+                        relation.vertex.unwrap(),
+                    ),
+                    relation.vertex.unwrap(),
+                    tri,
+                )
+            };
+
+            for i in 0..6 {
+                let j = (i + 1) % 6;
+
+                match (
+                    indices_map.get(&neighbours[i].to_array()),
+                    indices_map.get(&neighbours[j].to_array()),
+                ) {
+                    (Some(&first), Some(&second)) => {
+                        if i < 2 {
+                            result_triangles.push([my_place, first, second]);
+                        }
+                    }
+                    (Some(&i), None) => pending_triangles.push((
+                        my_place,
+                        SeenOrConcrete::Concrete(i),
+                        SeenOrConcrete::Seen(make_query(neighbours[j])),
+                    )),
+                    (None, Some(&j)) => pending_triangles.push((
+                        my_place,
+                        SeenOrConcrete::Seen(make_query(neighbours[i])),
+                        SeenOrConcrete::Concrete(j),
+                    )),
+                    (None, None) => pending_triangles.push((
+                        my_place,
+                        SeenOrConcrete::Seen(make_query(neighbours[i])),
+                        SeenOrConcrete::Seen(make_query(neighbours[j])),
+                    )),
+                }
+            }
+
+            use barycentric_generators::RelatedVertex::*;
+
+            for (&related, &doit) in [P0, P1, P2].iter().zip(to_add.iter()) {
+                if !doit {
+                    continue;
+                };
+                let me_normalized = normalize_index(idx, interpolation_params, related);
+                let query = SeenEdge::new_relative_to(me_normalized, related, tri);
+                pending_across_edges.insert(query.transpose_start_end(), my_place);
+            }
+        }
+    }
+
+    let mut triangles_to_dedup = Set::new();
+    let sort_to_smallest = |[i0, i1, i2]: [u32; 3]| {
+        let min = i0.min(i1).min(i2);
+        let max = i0.max(i1).max(i2);
+        let med = (i0 + i1 + i2) - (min + max);
+
+        [min, med, max]
+    };
+
+    for (first, second, third) in pending_triangles {
+        let second = match second {
+            SeenOrConcrete::Concrete(x) => x,
+            SeenOrConcrete::Seen(x) => {
+                let Some(&x) = pending_across_edges.get(&x) else {
+                    continue;
+                };
+                x
+            }
+        };
+
+        let third = match third {
+            SeenOrConcrete::Concrete(x) => x,
+            SeenOrConcrete::Seen(x) => {
+                let Some(&x) = pending_across_edges.get(&x) else {
+                    continue;
+                };
+                x
+            }
+        };
+
+        let triangle = [first, second, third];
+
+        if triangles_to_dedup.insert(sort_to_smallest(triangle)) {
+            result_triangles.push(triangle);
+        }
+    }
+
+    (points, result_triangles)
 }

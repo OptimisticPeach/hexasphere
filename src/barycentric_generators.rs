@@ -201,9 +201,10 @@ impl BaryGen {
             y: self.n - self.m - self.m,
         };
 
-        (p2, p1, p_opp_0)
+        (p_opp_0, p2, p1)
     }
 
+    /// Follows diagram on [`Self::index_relation`].
     pub fn indices_of_opposite_1(self) -> (BaryIndex, BaryIndex, BaryIndex) {
         let (p0, _, p2) = self.all_vertex_indices();
 
@@ -212,9 +213,10 @@ impl BaryGen {
             y: self.n,
         };
 
-        (p_opp_1, p0, p2)
+        (p2, p_opp_1, p0)
     }
 
+    /// Follows diagram on [`Self::index_relation`].
     pub fn indices_of_opposite_2(self) -> (BaryIndex, BaryIndex, BaryIndex) {
         let (p0, p1, _) = self.all_vertex_indices();
 
@@ -223,7 +225,7 @@ impl BaryGen {
             y: -self.n,
         };
 
-        (p0, p_opp_2, p1)
+        (p1, p0, p_opp_2)
     }
 
     /// Determines the "index" relation between points for the purpose of
@@ -238,20 +240,20 @@ impl BaryGen {
     /// will not have their triangles organized precisely like this, so
     /// [`BaryIndex`] has utilities to convert as needed.
     ///
-    /// 0-----------1   0   0-----------1
-    ///  \         /   / \   \         /
-    ///   \       /   /   \   \       /
-    ///    \     /   /     \   \     /
-    ///     \   /   /       \   \   /
-    ///      \ /   /         \   \ /
-    ///       2   2-----------1   2
-    ///           0-----------1
-    ///            \         /
-    ///             \       /
-    ///              \     /
-    ///               \   /
-    ///                \ /
-    ///                 2
+    /// 1-----------2  0  1-----------2
+    ///  \         /  / \  \         /
+    ///   \       /  /   \  \       /
+    ///    \     /  /     \  \     /
+    ///     \   /  /       \  \   /
+    ///      \ /  /         \  \ /
+    ///       0  2-----------1  0
+    ///          1-----------2
+    ///           \         /
+    ///            \       /
+    ///             \     /
+    ///              \   /
+    ///               \ /
+    ///                0
     ///
     pub fn index_relation(self, index: BaryIndex) -> IndexRelation {
         let (mode, relation) = self.contains_bary_index(index);
@@ -333,7 +335,7 @@ impl BaryGen {
     }
 }
 
-#[derive(Copy, Clone, Debug)]
+#[derive(Copy, Clone, Debug, PartialEq)]
 pub enum RelationMode {
     Mine,
     SharedEdge,
