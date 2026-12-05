@@ -47,8 +47,8 @@ impl Interpolator<Vec3A> for NormedInterpolator {
 /// of barycentric coordinates.
 pub struct SphericalInterpolator {
     total_area: f32,
-    vectors: [[Vec3A; 2]; 2],
-    distances: [f32; 2],
+    vectors: [[Vec3A; 2]; 3],
+    distances: [f32; 3],
 }
 
 impl Interpolator<Vec3A> for SphericalInterpolator {
@@ -58,8 +58,12 @@ impl Interpolator<Vec3A> for SphericalInterpolator {
                 * p0.dot(p1.cross(p2))
                     .abs()
                     .atan2(1.0 + p0.dot(p1) + p1.dot(p2) + p2.dot(p0)),
-            vectors: [[p1.cross(p2), p1 + p2], [p2.cross(p0), p2 + p0]],
-            distances: [1.0 + p1.dot(p2), 1.0 + p2.dot(p0)],
+            vectors: [
+                [p1.cross(p2), p1 + p2],
+                [p2.cross(p0), p2 + p0],
+                [p0.cross(p1), p0 + p1],
+            ],
+            distances: [1.0 + p1.dot(p2), 1.0 + p2.dot(p0), 1.0 + p0.dot(p1)],
         }
     }
 
@@ -103,51 +107,32 @@ impl Interpolator<Vec3A> for SphericalInterpolator {
         //    sin(w0 Area(T) / 2.0) * (1.0 + p1.p2 + q.(p1 + p2)) = cos(w0 Area(T) / 2.0) * q.(p1 x p2)
         // If we collect like terms, we can see that we have an equation of the shape:
         //    q.n0 = c0
-        // Which is the equation of a plane. Doing the same for w1, we get:
+        // Which is the equation of a plane. Doing the same for w1 and w2, we get:
         //    q.n1 = c1
-        // Which gives us a line, that we can then intersect with the sphere to get
-        // the right result.
-        //
-        // Not entirely sure why intersecting with the third plane doesn't work, but it seems to give a
-        // wrong result. Additionally, looking at a plot of the actual planes, it seems likely that
-        // this would be less numerically stable since the three planes are close to being linearly
-        // dependent.
+        //    q.n2 = c2
+        // Which gives us a third plane we can intersect.
 
         let area_0 = self.total_area * coords.0;
         let area_1 = self.total_area * coords.1;
+        let area_2 = self.total_area - area_0 - area_1;
 
         let (t0_s, t0_c) = (area_0 / 2.0).sin_cos();
         let (t1_s, t1_c) = (area_1 / 2.0).sin_cos();
+        let (t2_s, t2_c) = (area_2 / 2.0).sin_cos();
 
-        let [[n00, n01], [n10, n11]] = self.vectors;
-        let [d0, d1] = self.distances;
+        let [[n00, n01], [n10, n11], [n20, n21]] = self.vectors;
+        let [d0, d1, d2] = self.distances;
 
         let n0 = t0_c * n00 - t0_s * n01;
         let n1 = t1_c * n10 - t1_s * n11;
+        let n2 = t2_c * n20 - t2_s * n21;
 
         let c0 = t0_s * d0;
         let c1 = t1_s * d1;
+        let c2 = t2_s * d2;
 
-        // Now that we have two planes: x.n0 = c0, x.n1 = c1, we need to solve
-        // for the intersecting line, then intersect that with the sphere.
-
-        // Line direction, up to sign
-        let dir = n0.cross(n1);
-        // Any point on the line; in this case this is the point
-        // of simultaneous intersection of:
-        // - x.n0 = c0
-        // - x.n1 = c1
-        // - x.dir = 0
-        let orig = dir.cross(c1 * n0 - c0 * n1) / dir.dot(dir);
-
-        // Now set up the quadratic eqn to solve for the intersection:
-        let dot = dir.dot(orig);
-        let dir2 = dir.dot(dir);
-
-        let time = (-dot + (dot * dot - dir2 * (orig.dot(orig) - 1.0)).sqrt()) / dir2;
-
-        // Now the result is that point on the line, normalize to reduce
-        // numerical error.
-        (orig + time * dir).normalize()
+        glam::Mat3A::from_cols(n0, n1, n2)
+            .inverse()
+            .transpose_mul_vec3a(Vec3A::new(c0, c1, c2))
     }
 }
