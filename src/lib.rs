@@ -352,10 +352,13 @@ pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
         indices_map.insert(bary_index_1.to_array(), i1_index);
         indices_map.insert(bary_index_2.to_array(), i2_index);
 
+        let vertex_idxs = [bary_index_0, bary_index_1, bary_index_2].map(|v| v.to_array());
+
         for idx in interior_coords_indices
             .iter()
             .map(|v| &v.1)
             .chain(edge_data.iter().map(|v| &v.3))
+            .chain(vertex_idxs.iter())
         {
             let &my_place = indices_map.get(idx).unwrap();
 
