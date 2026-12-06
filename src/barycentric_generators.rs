@@ -44,9 +44,9 @@ pub struct BaryGen {
     n: i32,
     m: i32,
 
-    // When computing the coordinates, this denominator gets
-    // used multiple times, so it's cheaper to just pre-generate it.
-    denominator: i32,
+    // The "T" number in the above wikipedia page. Gets used as a denominator
+    // quite often.
+    t_number: i32,
 }
 
 impl BaryGen {
@@ -56,12 +56,12 @@ impl BaryGen {
         }
 
         let m = m as i32;
-        let n = n as i32 + m;
+        let n = n as i32;
 
         let me = Self {
             n,
             m,
-            denominator: (m - n) * (m - n) + m * n,
+            t_number: n * n + m * m + m * n,
         };
 
         Some(me)
@@ -76,9 +76,9 @@ impl BaryGen {
 
         // Each condition asks: does this point stay within the edge opposite
         // to the point sharing its number?
-        let cond_0 = x * (-n) + y * (m - n) + (m - n) * (m - n);
-        let cond_1 = x * (n - m) - y * m + (n - m) * m;
-        let cond_2 = x * m + y * n + m * m;
+        let cond_0 = x * (-m - n) - y * n + n * n;
+        let cond_1 = x * n - y * m + n * m;
+        let cond_2 = x * m + y * (m + n) + m * m;
 
         let cond_0 = cond_0.cmp(&0);
         let cond_1 = cond_1.cmp(&0);
@@ -112,7 +112,7 @@ impl BaryGen {
     /// Generates all the barycentric indices (not coordinates) for points
     /// within this triangle, including vertex points and edge points.
     pub fn all_bary_indices(self) -> impl Iterator<Item = BaryIndex> {
-        let range = (-self.m)..(self.n - self.m + 1);
+        let range = (-self.m)..(self.n + 1);
 
         range.clone().flat_map(move |x| {
             range.clone().filter_map(move |y| {
@@ -131,7 +131,7 @@ impl BaryGen {
     /// Generates all the barycentric indices (not coordinates) for points
     /// strictly within this triangle, i.e. excluding vertex and edge points.
     pub fn all_strict_bary_indices(self) -> impl Iterator<Item = BaryIndex> {
-        let range = (-self.m)..(self.n - self.m + 1);
+        let range = (-self.m)..(self.n + 1);
 
         range.clone().flat_map(move |x| {
             range.clone().filter_map(move |y| {
@@ -148,7 +148,7 @@ impl BaryGen {
     pub fn all_indices_with_relations(
         self,
     ) -> impl Iterator<Item = (BaryIndex, RelationMode, Option<RelatedVertex>)> {
-        let range = (-self.m)..(self.n - self.m + 1);
+        let range = (-self.m)..(self.n + 1);
 
         range.clone().flat_map(move |x| {
             range.clone().filter_map(move |y| {
@@ -166,14 +166,12 @@ impl BaryGen {
     }
 
     pub fn bary_index_to_coord(self, BaryIndex { x, y }: BaryIndex) -> BaryCoords {
-        let diff = self.n - self.m;
-
-        let coord_1_num = diff * diff - diff * y - self.n * x;
-        let coord_2_num = diff * (x + self.m) - self.m * y;
+        let coord_1_num = self.n * self.n - self.n * y - (self.n + self.m) * x;
+        let coord_2_num = self.n * (x + self.m) - self.m * y;
 
         BaryCoords(
-            coord_1_num as f32 / self.denominator as f32,
-            coord_2_num as f32 / self.denominator as f32,
+            coord_1_num as f32 / self.t_number as f32,
+            coord_2_num as f32 / self.t_number as f32,
         )
     }
 
@@ -182,13 +180,10 @@ impl BaryGen {
         (
             BaryIndex { x: -self.m, y: 0 },
             BaryIndex {
-                x: self.n - self.m,
+                x: self.n,
                 y: -self.m,
             },
-            BaryIndex {
-                x: 0,
-                y: self.n - self.m,
-            },
+            BaryIndex { x: 0, y: self.n },
         )
     }
 
@@ -197,8 +192,8 @@ impl BaryGen {
         let (_, p1, p2) = self.all_vertex_indices();
 
         let p_opp_0 = BaryIndex {
-            x: self.n,
-            y: self.n - self.m - self.m,
+            x: self.n + self.m,
+            y: self.n - self.m,
         };
 
         (p_opp_0, p2, p1)
@@ -209,8 +204,8 @@ impl BaryGen {
         let (p0, _, p2) = self.all_vertex_indices();
 
         let p_opp_1 = BaryIndex {
-            x: -self.n,
-            y: self.n,
+            x: -self.n - self.m,
+            y: self.n + self.m,
         };
 
         (p2, p_opp_1, p0)
@@ -221,8 +216,8 @@ impl BaryGen {
         let (p0, p1, _) = self.all_vertex_indices();
 
         let p_opp_2 = BaryIndex {
-            x: -self.n + self.m + self.m,
-            y: -self.n,
+            x: -self.n + self.m,
+            y: -self.n - self.m,
         };
 
         (p1, p0, p_opp_2)
