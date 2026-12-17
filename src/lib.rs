@@ -58,9 +58,9 @@ compile_error!("`libm` feature is required to be enabled in no-std environment")
 extern crate alloc;
 
 #[cfg(feature = "std")]
-type Set<T> = std::collections::HashSet<T>;
+type Set<T> = rustc_hash::FxHashSet<T>;
 #[cfg(feature = "std")]
-type Map<K, V> = std::collections::HashMap<K, V>;
+type Map<K, V> = rustc_hash::FxHashMap<K, V>;
 
 #[cfg(not(feature = "std"))]
 type Set<T> = alloc::collections::BTreeSet<T>;
@@ -69,12 +69,13 @@ type Map<K, V> = alloc::collections::BTreeMap<K, V>;
 
 use alloc::vec::Vec;
 
-use crate::barycentric_generators::{BaryCoords, BaryIndex};
+use crate::barycentric_generators::BaryIndex;
 
 pub mod barycentric_generators;
 pub mod interpolation;
 // mod math;
 pub mod shapes;
+mod stripify;
 // mod slice;
 
 // Fields stored relative to the neighbour who would be looking for them.
@@ -166,7 +167,7 @@ pub fn generate_subdivided_points<I: interpolation::Interpolator<T>, T: Clone>(
     triangles: &[[u32; 3]],
     interpolation_params: barycentric_generators::BaryGen,
 ) -> Vec<T> {
-    let mut seen_edges = Set::<SeenEdge>::new();
+    let mut seen_edges = Set::<SeenEdge>::default();
 
     let mut interior_coords = Vec::new();
     let mut edge_data = Vec::new();
@@ -236,10 +237,10 @@ pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
         BaryIndex::new(-1, 0),
     ];
 
-    let mut seen_edges = Map::<SeenEdge, u32>::new();
-    let mut seen_vertices = Map::<u32, u32>::new();
+    let mut seen_edges = Map::<SeenEdge, u32>::default();
+    let mut seen_vertices = Map::<u32, u32>::default();
 
-    let mut pending_across_edges = Map::<SeenEdge, u32>::new();
+    let mut pending_across_edges = Map::<SeenEdge, u32>::default();
 
     #[derive(Copy, Clone)]
     enum SeenOrConcrete {
@@ -252,13 +253,19 @@ pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
     let mut interior_coords_indices = Vec::new();
     let mut edge_data = Vec::new();
 
+    let make_u64 = |v: BaryIndex| (v.x.cast_unsigned() as u64) << 32 | v.y.cast_unsigned() as u64;
+    let from_u64 = |v| {
+        BaryIndex::new(
+            ((v >> 32) as u32).cast_signed() as i32,
+            (v as u32).cast_signed() as i32,
+        )
+    };
+
     for (idx, mode, related) in interpolation_params.all_indices_with_relations() {
         match mode {
             barycentric_generators::RelationMode::Mine => {
-                interior_coords_indices.push((
-                    interpolation_params.bary_index_to_coord(idx),
-                    idx.to_array(),
-                ));
+                interior_coords_indices
+                    .push((interpolation_params.bary_index_to_coord(idx), make_u64(idx)));
             }
 
             // To be able to reliably find shared edges, we'll remap the indices
@@ -271,7 +278,7 @@ pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
                     normalized_idx,
                     interpolation_params.bary_index_to_coord(idx),
                     related.unwrap(),
-                    idx.to_array(),
+                    make_u64(idx),
                 ))
             }
             _ => {}
@@ -281,7 +288,7 @@ pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
     let mut points = Vec::new();
 
     // Map from "bary index" into point index in buffer
-    let mut indices_map = Map::<[i32; 2], u32>::new();
+    let mut indices_map = Map::<u64, u32>::default();
 
     let mut result_triangles = Vec::new();
 
@@ -348,11 +355,11 @@ pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
 
         let (bary_index_0, bary_index_1, bary_index_2) = interpolation_params.all_vertex_indices();
 
-        indices_map.insert(bary_index_0.to_array(), i0_index);
-        indices_map.insert(bary_index_1.to_array(), i1_index);
-        indices_map.insert(bary_index_2.to_array(), i2_index);
+        indices_map.insert(make_u64(bary_index_0), i0_index);
+        indices_map.insert(make_u64(bary_index_1), i1_index);
+        indices_map.insert(make_u64(bary_index_2), i2_index);
 
-        let vertex_idxs = [bary_index_0, bary_index_1, bary_index_2].map(|v| v.to_array());
+        let vertex_idxs = [bary_index_0, bary_index_1, bary_index_2].map(|v| make_u64(v));
 
         for idx in interior_coords_indices
             .iter()
@@ -362,7 +369,7 @@ pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
         {
             let &my_place = indices_map.get(idx).unwrap();
 
-            let idx = BaryIndex::from_array(*idx);
+            let idx = from_u64(*idx);
             let neighbours = NEIGHBOURING_DELTAS.map(|v| idx + v);
 
             let mut to_add = [false, false, false];
@@ -393,8 +400,8 @@ pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
                 let j = (i + 1) % 6;
 
                 match (
-                    indices_map.get(&neighbours[i].to_array()),
-                    indices_map.get(&neighbours[j].to_array()),
+                    indices_map.get(&make_u64(neighbours[i])),
+                    indices_map.get(&make_u64(neighbours[j])),
                 ) {
                     (Some(&first), Some(&second)) => {
                         if i < 2 {
@@ -432,7 +439,7 @@ pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
         }
     }
 
-    let mut triangles_to_dedup = Set::new();
+    let mut triangles_to_dedup = Set::default();
     let sort_to_smallest = |[i0, i1, i2]: [u32; 3]| {
         let min = i0.min(i1).min(i2);
         let max = i0.max(i1).max(i2);
@@ -470,4 +477,17 @@ pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
     }
 
     (points, result_triangles)
+}
+
+pub fn generate_indexed_strips<I: interpolation::Interpolator<T>, T: Clone>(
+    values: &[T],
+    triangles: &[[u32; 3]],
+    interpolation_params: barycentric_generators::BaryGen,
+    spacer: Option<u32>,
+) -> (Vec<T>, Vec<u32>) {
+    let (vals, tris) = generate_indexed_points::<I, T>(values, triangles, interpolation_params);
+
+    let lines = crate::stripify::stripify(&tris, vals.len(), spacer);
+
+    (vals, lines)
 }

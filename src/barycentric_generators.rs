@@ -446,7 +446,7 @@ pub fn find_permutation(
 
 #[cfg(test)]
 mod test {
-    use crate::barycentric_generators::{find_permutation, RelatedVertex};
+    use crate::barycentric_generators::{RelatedVertex, find_permutation};
 
     #[test]
     fn permutations_sensible() {
