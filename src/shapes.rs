@@ -1,87 +1,81 @@
+use crate::definitions::{UInt, Vec3, soft_float};
+
 ///
 /// Constant values for the shapes provided by this library.
 ///
 pub mod square {
-    use glam::Vec3A;
+    use super::{UInt, Vec3};
 
     #[rustfmt::skip]
-         pub const INITIAL_POINTS: [Vec3A; 4] = [
-             Vec3A::new( 1.0, 0.0,  1.0),
-             Vec3A::new( 1.0, 0.0, -1.0),
-             Vec3A::new(-1.0, 0.0, -1.0),
-             Vec3A::new(-1.0, 0.0,  1.0),
+         pub const INITIAL_POINTS: [Vec3; 4] = [
+             Vec3::new( 1.0, 0.0,  1.0),
+             Vec3::new( 1.0, 0.0, -1.0),
+             Vec3::new(-1.0, 0.0, -1.0),
+             Vec3::new(-1.0, 0.0,  1.0),
          ];
 
-    pub const TRIANGLES: [[u32; 3]; 2] = [[0, 1, 2], [0, 2, 3]];
+    pub const TRIANGLES: [[UInt; 3]; 2] = [[0, 1, 2], [0, 2, 3]];
 
     pub const EDGES: usize = 5;
 }
 pub mod triangle {
-    use constgebra::const_soft_float::soft_f32::SoftF32;
-    use glam::Vec3A;
-
-    pub static INITIAL_POINTS: [Vec3A; 3] = [
-        Vec3A::new(
-            -SoftF32(3.0f32).sqrt().div(SoftF32(2.0)).to_f32(),
-            0.0,
-            -0.5,
-        ),
-        Vec3A::new(SoftF32(3.0f32).sqrt().div(SoftF32(2.0)).to_f32(), 0.0, -0.5),
-        Vec3A::new(0.0, 0.0, 1.0),
+    use super::{UInt, Vec3, soft_float};
+    pub static INITIAL_POINTS: [Vec3; 3] = [
+        Vec3::new(-soft_float(3.0).sqrt().div(soft_float(2.0)).0, 0.0, -0.5),
+        Vec3::new(soft_float(3.0).sqrt().div(soft_float(2.0)).0, 0.0, -0.5),
+        Vec3::new(0.0, 0.0, 1.0),
     ];
 
-    pub const TRIANGLE: [u32; 3] = [2, 1, 0];
+    pub const TRIANGLE: [UInt; 3] = [2, 1, 0];
 
     pub const EDGES: usize = 3;
 }
 pub mod tetrasphere {
-    use constgebra::const_soft_float::soft_f32::SoftF32;
-    use glam::Vec3A;
+    use super::{UInt, Vec3, soft_float};
 
-    pub const TRIANGLES: [[u32; 3]; 4] = [[0, 1, 2], [0, 3, 1], [1, 3, 2], [0, 2, 3]];
+    pub const TRIANGLES: [[UInt; 3]; 4] = [[0, 1, 2], [0, 3, 1], [1, 3, 2], [0, 2, 3]];
     pub const EDGES: usize = 6;
 
-    pub const INITIAL_POINTS: [Vec3A; 4] = [
-        Vec3A::new(
-            SoftF32(8.0f32).sqrt().div(SoftF32(3.0)).to_f32(),
-            SoftF32(-1.0).div(SoftF32(3.0)).to_f32(),
+    pub const INITIAL_POINTS: [Vec3; 4] = [
+        Vec3::new(
+            soft_float(8.0).sqrt().div(soft_float(3.0)).0,
+            soft_float(-1.0).div(soft_float(3.0)).0,
             0.0,
         ),
-        Vec3A::new(
-            -SoftF32(2.0f32).sqrt().div(SoftF32(3.0)).to_f32(),
-            SoftF32(-1.0).div(SoftF32(3.0)).to_f32(),
-            SoftF32(2.0f32).div(SoftF32(3.0)).sqrt().to_f32(),
+        Vec3::new(
+            -soft_float(2.0).sqrt().div(soft_float(3.0)).0,
+            soft_float(-1.0).div(soft_float(3.0)).0,
+            soft_float(2.0).div(soft_float(3.0)).sqrt().0,
         ),
-        Vec3A::new(
-            -SoftF32(2.0f32).sqrt().div(SoftF32(3.0)).to_f32(),
-            SoftF32(-1.0).div(SoftF32(3.0)).to_f32(),
-            SoftF32(2.0f32).div(SoftF32(3.0)).sqrt().neg().to_f32(),
+        Vec3::new(
+            -soft_float(2.0).sqrt().div(soft_float(3.0)).0,
+            soft_float(-1.0).div(soft_float(3.0)).0,
+            soft_float(2.0).div(soft_float(3.0)).sqrt().neg().0,
         ),
-        Vec3A::new(0.0, 1.0, 0.0),
+        Vec3::new(0.0, 1.0, 0.0),
     ];
 }
 
 pub mod cube {
-    use constgebra::const_soft_float::soft_f32::SoftF32;
-    use glam::Vec3A;
+    use super::{UInt, Vec3, soft_float};
 
     #[rustfmt::skip]
-         pub static INITIAL_POINTS: [Vec3A; 8] = {
-             let val = SoftF32(1.0).div(SoftF32(3.0f32).sqrt()).to_f32();
+         pub static INITIAL_POINTS: [Vec3; 8] = {
+             let val = soft_float(1.0).div(soft_float(3.0).sqrt()).0;
              [
-                 Vec3A::new(-val, -val, -val),
-                 Vec3A::new( val, -val, -val),
-                 Vec3A::new(-val,  val, -val),
-                 Vec3A::new( val,  val, -val),
+                 Vec3::new(-val, -val, -val),
+                 Vec3::new( val, -val, -val),
+                 Vec3::new(-val,  val, -val),
+                 Vec3::new( val,  val, -val),
 
-                 Vec3A::new(-val, -val,  val),
-                 Vec3A::new( val, -val,  val),
-                 Vec3A::new(-val,  val,  val),
-                 Vec3A::new( val,  val,  val),
+                 Vec3::new(-val, -val,  val),
+                 Vec3::new( val, -val,  val),
+                 Vec3::new(-val,  val,  val),
+                 Vec3::new( val,  val,  val),
              ]
          };
 
-    pub const TRIANGLES: &[[u32; 3]; 12] = &[
+    pub const TRIANGLES: &[[UInt; 3]; 12] = &[
         // Back
         [0, 2, 3],
         [0, 3, 1],
@@ -106,68 +100,68 @@ pub mod cube {
 }
 
 pub mod icosphere {
-    use glam::Vec3A;
+    use super::{UInt, Vec3};
 
-    pub const INITIAL_POINTS: [Vec3A; 12] = [
+    pub const INITIAL_POINTS: [Vec3; 12] = [
         // North Pole
-        Vec3A::Y,
+        Vec3::Y,
         // Top Ring
-        Vec3A::new(
+        Vec3::new(
             0.89442719099991585541,
             0.44721359549995792770,
             0.00000000000000000000,
         ),
-        Vec3A::new(
+        Vec3::new(
             0.27639320225002106390,
             0.44721359549995792770,
             0.85065080835203987775,
         ),
-        Vec3A::new(
+        Vec3::new(
             -0.72360679774997882507,
             0.44721359549995792770,
             0.52573111211913370333,
         ),
-        Vec3A::new(
+        Vec3::new(
             -0.72360679774997904712,
             0.44721359549995792770,
             -0.52573111211913348129,
         ),
-        Vec3A::new(
+        Vec3::new(
             0.27639320225002084186,
             0.44721359549995792770,
             -0.85065080835203998877,
         ),
         // Bottom Ring
-        Vec3A::new(
+        Vec3::new(
             0.72360679774997871405,
             -0.44721359549995792770,
             -0.52573111211913392538,
         ),
-        Vec3A::new(
+        Vec3::new(
             0.72360679774997904712,
             -0.44721359549995792770,
             0.52573111211913337026,
         ),
-        Vec3A::new(
+        Vec3::new(
             -0.27639320225002073084,
             -0.44721359549995792770,
             0.85065080835203998877,
         ),
-        Vec3A::new(
+        Vec3::new(
             -0.89442719099991585541,
             -0.44721359549995792770,
             0.00000000000000000000,
         ),
-        Vec3A::new(
+        Vec3::new(
             -0.27639320225002139697,
             -0.44721359549995792770,
             -0.85065080835203976672,
         ),
         // South Pole
-        Vec3A::NEG_Y,
+        Vec3::NEG_Y,
     ];
 
-    pub const TRIANGLES: [[u32; 3]; 20] = [
+    pub const TRIANGLES: [[UInt; 3]; 20] = [
         // Top
         [0, 2, 1], //0
         [0, 3, 2], //1

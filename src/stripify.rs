@@ -1,5 +1,7 @@
 use alloc::vec::Vec;
 
+use crate::definitions::UInt;
+
 /// Converts a triangle mesh into a linestrip mesh for wireframe rendering.
 ///
 /// The `triangles` parameter is spiritually a `&[[u32; 3]]`.
@@ -7,9 +9,9 @@ use alloc::vec::Vec;
 /// Uses the vertex at `num_vertices` as a spacer. I.e. if you have 3 vertices,
 /// then this will use vertex #3 (whereas your mesh is expected to use vertices
 /// 0, 1, and 2).
-pub fn mesh_to_linestrip(triangles: &[u32], num_vertices: usize) -> Vec<u32> {
+pub fn mesh_to_linestrip(triangles: &[UInt], num_vertices: usize) -> Vec<UInt> {
     // First, find all the edges.
-    let mut edges = Vec::<(u32, u32)>::new();
+    let mut edges = Vec::<(UInt, UInt)>::new();
 
     for tri in triangles.chunks_exact(3) {
         let &[a, b, c] = tri else { unreachable!() };
@@ -46,7 +48,7 @@ pub fn mesh_to_linestrip(triangles: &[u32], num_vertices: usize) -> Vec<u32> {
         }
 
         if chunk_len != chunk.len() {
-            with_fake_edges.push(num_vertices as u32);
+            with_fake_edges.push(num_vertices as UInt);
             extra_edges.push(idx);
         }
     }
@@ -74,7 +76,7 @@ pub fn mesh_to_linestrip(triangles: &[u32], num_vertices: usize) -> Vec<u32> {
 
         // remove `from` from `to`'s list.
         for i in 0..outgoing_lens[to as usize] {
-            if with_fake_edges[outgoing_indices[to as usize] + i] == from as u32 {
+            if with_fake_edges[outgoing_indices[to as usize] + i] == from as UInt {
                 // essentially `swap_remove`, i.e. swap with last element
                 // and decrement length.
                 with_fake_edges.swap(
@@ -96,16 +98,16 @@ pub fn mesh_to_linestrip(triangles: &[u32], num_vertices: usize) -> Vec<u32> {
             continue;
         };
 
-        let first_idx = i as u32;
+        let first_idx = i as UInt;
 
         // In the real Hierholzer's algorithm, we'd now find a way to "combine"
         // the new tour into the existing big one. But, that's expensive, and just
         // adding a new edge to the degenerate vertex is cheap.
         if tour.len() != 0 {
-            tour.push(num_vertices as u32);
+            tour.push(num_vertices as UInt);
         }
 
-        tour.push(i as u32);
+        tour.push(i as UInt);
 
         loop {
             tour.push(idx);

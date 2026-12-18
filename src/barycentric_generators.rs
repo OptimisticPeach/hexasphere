@@ -1,4 +1,4 @@
-use glam::i32::IVec2;
+use crate::definitions::{Float, IVec2, Int, UInt};
 
 // A very messy desmos implementation can be found here:
 // - https://www.desmos.com/calculator/ndelhghbe9
@@ -9,7 +9,7 @@ use glam::i32::IVec2;
 ///
 /// The third coordinate can be built by subtracting the other two from 1.
 #[derive(Copy, Clone)]
-pub struct BaryCoords(pub f32, pub f32);
+pub struct BaryCoords(pub Float, pub Float);
 
 // Custom impl to debug the "hidden" third coord
 impl core::fmt::Debug for BaryCoords {
@@ -41,22 +41,22 @@ pub struct BaryGen {
     // for a geodesic polyhedron.
     // We assume that m < n which is ensured by keeping n = N + m
     // where N is provided by the user.
-    n: i32,
-    m: i32,
+    n: Int,
+    m: Int,
 
     // The "T" number in the above wikipedia page. Gets used as a denominator
     // quite often.
-    t_number: i32,
+    t_number: Int,
 }
 
 impl BaryGen {
-    pub fn new(n: u32, m: u32) -> Option<Self> {
+    pub fn new(n: UInt, m: UInt) -> Option<Self> {
         if n == 0 && m == 0 {
             return None;
         }
 
-        let m = m as i32;
-        let n = n as i32;
+        let m = m as Int;
+        let n = n as Int;
 
         let me = Self {
             n,
@@ -170,8 +170,8 @@ impl BaryGen {
         let coord_2_num = self.n * (x + self.m) - self.m * y;
 
         BaryCoords(
-            coord_1_num as f32 / self.t_number as f32,
-            coord_2_num as f32 / self.t_number as f32,
+            coord_1_num as Float / self.t_number as Float,
+            coord_2_num as Float / self.t_number as Float,
         )
     }
 
@@ -359,7 +359,7 @@ fn affine_integer_transform(
 ) -> BaryIndex {
     // Let e3 be the z axis, which we don't get in 2d.
     // This computes (a + e3) dot ((b + e3) cross (c + e3)).
-    fn triple_product(a: IVec2, b: IVec2, c: IVec2) -> i32 {
+    fn triple_product(a: IVec2, b: IVec2, c: IVec2) -> Int {
         // Simplifies to e3 dot (b cross c) + a dot (e3 cross c + b cross e3)
 
         // e3 dot (b cross c)
@@ -408,8 +408,8 @@ fn affine_integer_transform(
 /// Find, given the indices of A and X, the permutation that transforms
 /// from the above diagram to the real X.
 pub fn find_permutation(
-    my_indices: [u32; 3],
-    other_indices: [u32; 3],
+    my_indices: [UInt; 3],
+    other_indices: [UInt; 3],
     on_edge_opposite: RelatedVertex,
 ) -> [usize; 3] {
     let my_edge_first;

@@ -1,6 +1,6 @@
-use glam::f32::Vec3A;
-
 use crate::barycentric_generators::BaryCoords;
+
+use crate::definitions::{Float, Mat3, Vec3, atan2, sin_cos};
 
 pub trait Interpolator<T> {
     fn new(p0: T, p1: T, p2: T) -> Self;
@@ -15,7 +15,7 @@ pub struct LinearInterpolator<T>(T, T, T);
 
 impl<T> Interpolator<T> for LinearInterpolator<T>
 where
-    T: core::ops::Add<T, Output = T> + core::ops::Mul<f32, Output = T> + Copy,
+    T: core::ops::Add<T, Output = T> + core::ops::Mul<Float, Output = T> + Copy,
 {
     fn new(p0: T, p1: T, p2: T) -> Self {
         Self(p0, p1, p2)
@@ -31,48 +31,28 @@ where
 /// Normalizes the linear interpolation of the three points passed to it.
 ///
 /// This is a "cheaper" spherical interpolator, but can yield worse results.
-pub struct NormedInterpolator(LinearInterpolator<Vec3A>);
+pub struct NormedInterpolator(LinearInterpolator<Vec3>);
 
-impl Interpolator<Vec3A> for NormedInterpolator {
-    fn new(p0: Vec3A, p1: Vec3A, p2: Vec3A) -> Self {
+impl Interpolator<Vec3> for NormedInterpolator {
+    fn new(p0: Vec3, p1: Vec3, p2: Vec3) -> Self {
         Self(LinearInterpolator(p0, p1, p2))
     }
 
-    fn interpolate(&self, coords: BaryCoords) -> Vec3A {
+    fn interpolate(&self, coords: BaryCoords) -> Vec3 {
         self.0.interpolate(coords).normalize()
     }
-}
-
-#[cfg(feature = "std")]
-fn sin_cos(x: f32) -> (f32, f32) {
-    x.sin_cos()
-}
-
-#[cfg(not(feature = "std"))]
-fn sin_cos(x: f32) -> (f32, f32) {
-    libm::sincosf(x)
-}
-
-#[cfg(feature = "std")]
-fn atan2(y: f32, x: f32) -> f32 {
-    y.atan2(x)
-}
-
-#[cfg(not(feature = "std"))]
-fn atan2(y: f32, x: f32) -> f32 {
-    libm::atan2f(y, x)
 }
 
 /// Performs spherical interpolation using the area-based definition
 /// of barycentric coordinates.
 pub struct SphericalInterpolator {
-    total_area: f32,
-    vectors: [[Vec3A; 2]; 3],
-    distances: [f32; 3],
+    total_area: Float,
+    vectors: [[Vec3; 2]; 3],
+    distances: [Float; 3],
 }
 
-impl Interpolator<Vec3A> for SphericalInterpolator {
-    fn new(p0: Vec3A, p1: Vec3A, p2: Vec3A) -> Self {
+impl Interpolator<Vec3> for SphericalInterpolator {
+    fn new(p0: Vec3, p1: Vec3, p2: Vec3) -> Self {
         Self {
             total_area: 2.0
                 * atan2(
@@ -88,7 +68,7 @@ impl Interpolator<Vec3A> for SphericalInterpolator {
         }
     }
 
-    fn interpolate(&self, coords: BaryCoords) -> Vec3A {
+    fn interpolate(&self, coords: BaryCoords) -> Vec3 {
         // To understand this method:
         // Recall that the area of a spherical triangle with points A, B, C
         // can be computed as:
@@ -152,8 +132,13 @@ impl Interpolator<Vec3A> for SphericalInterpolator {
         let c1 = t1_s * d1;
         let c2 = t2_s * d2;
 
-        glam::Mat3A::from_cols(n0, n1, n2)
-            .inverse()
-            .transpose_mul_vec3a(Vec3A::new(c0, c1, c2))
+        cfg_select! {
+            feature = "v64" => Mat3::from_cols(n0, n1, n2)
+                .inverse()
+                .transpose_mul_vec3(Vec3::new(c0, c1, c2)),
+            not(feature = "v64") => Mat3::from_cols(n0, n1, n2)
+                .inverse()
+                .transpose_mul_vec3a(Vec3::new(c0, c1, c2)),
+        }
     }
 }
