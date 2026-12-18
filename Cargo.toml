@@ -22,14 +22,11 @@ categories = [
 
 [features]
 default = ["std"]
-std = ["glam/std", "tinyvec/std", "dep:rustc-hash"]
-# adjacency = ["dep:tinyvec"]
-shape-extras = []
+std = ["glam/std", "dep:rustc-hash"]
 libm = ["dep:libm", "glam/libm"]
 
 [dependencies]
 constgebra = { version = "0.1.4", default-features = false }
 glam = { version = "0.34.2", default-features = false, features = ["i32"] }
 libm = { version = "0.2", optional = true }
-tinyvec = { version = "1.8.1", default-features = false }
 rustc-hash = { version = "2.1.4", optional = true }

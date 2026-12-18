@@ -13,7 +13,7 @@ pub struct BaryCoords(pub f32, pub f32);
 
 // Custom impl to debug the "hidden" third coord
 impl core::fmt::Debug for BaryCoords {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         let third = 1.0 - self.0 - self.1;
 
         f.debug_tuple("BaryCoords")
@@ -84,7 +84,7 @@ impl BaryGen {
         let cond_1 = cond_1.cmp(&0);
         let cond_2 = cond_2.cmp(&0);
 
-        use std::cmp::Ordering::*;
+        use core::cmp::Ordering::*;
 
         match (cond_0, cond_1, cond_2) {
             // Already contained
@@ -216,7 +216,7 @@ impl BaryGen {
         let (p0, p1, _) = self.all_vertex_indices();
 
         let p_opp_2 = BaryIndex {
-            x: -self.n + self.m,
+            x: self.n - self.m,
             y: -self.n - self.m,
         };
 

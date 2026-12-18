@@ -15,7 +15,7 @@ pub struct LinearInterpolator<T>(T, T, T);
 
 impl<T> Interpolator<T> for LinearInterpolator<T>
 where
-    T: std::ops::Add<T, Output = T> + std::ops::Mul<f32, Output = T> + Copy,
+    T: core::ops::Add<T, Output = T> + core::ops::Mul<f32, Output = T> + Copy,
 {
     fn new(p0: T, p1: T, p2: T) -> Self {
         Self(p0, p1, p2)
@@ -43,6 +43,26 @@ impl Interpolator<Vec3A> for NormedInterpolator {
     }
 }
 
+#[cfg(feature = "std")]
+fn sin_cos(x: f32) -> (f32, f32) {
+    x.sin_cos()
+}
+
+#[cfg(not(feature = "std"))]
+fn sin_cos(x: f32) -> (f32, f32) {
+    libm::sincosf(x)
+}
+
+#[cfg(feature = "std")]
+fn atan2(y: f32, x: f32) -> f32 {
+    y.atan2(x)
+}
+
+#[cfg(not(feature = "std"))]
+fn atan2(y: f32, x: f32) -> f32 {
+    libm::atan2f(y, x)
+}
+
 /// Performs spherical interpolation using the area-based definition
 /// of barycentric coordinates.
 pub struct SphericalInterpolator {
@@ -55,9 +75,10 @@ impl Interpolator<Vec3A> for SphericalInterpolator {
     fn new(p0: Vec3A, p1: Vec3A, p2: Vec3A) -> Self {
         Self {
             total_area: 2.0
-                * p0.dot(p1.cross(p2))
-                    .abs()
-                    .atan2(1.0 + p0.dot(p1) + p1.dot(p2) + p2.dot(p0)),
+                * atan2(
+                    p0.dot(p1.cross(p2)).abs(),
+                    1.0 + p0.dot(p1) + p1.dot(p2) + p2.dot(p0),
+                ),
             vectors: [
                 [p1.cross(p2), p1 + p2],
                 [p2.cross(p0), p2 + p0],
@@ -116,9 +137,9 @@ impl Interpolator<Vec3A> for SphericalInterpolator {
         let area_1 = self.total_area * coords.1;
         let area_2 = self.total_area - area_0 - area_1;
 
-        let (t0_s, t0_c) = (area_0 / 2.0).sin_cos();
-        let (t1_s, t1_c) = (area_1 / 2.0).sin_cos();
-        let (t2_s, t2_c) = (area_2 / 2.0).sin_cos();
+        let (t0_s, t0_c) = sin_cos(area_0 / 2.0);
+        let (t1_s, t1_c) = sin_cos(area_1 / 2.0);
+        let (t2_s, t2_c) = sin_cos(area_2 / 2.0);
 
         let [[n00, n01], [n10, n11], [n20, n21]] = self.vectors;
         let [d0, d1, d2] = self.distances;

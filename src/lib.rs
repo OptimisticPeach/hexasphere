@@ -73,10 +73,8 @@ use crate::barycentric_generators::BaryIndex;
 
 pub mod barycentric_generators;
 pub mod interpolation;
-// mod math;
 pub mod shapes;
 mod stripify;
-// mod slice;
 
 // Fields stored relative to the neighbour who would be looking for them.
 #[derive(Copy, Clone, Hash, PartialEq, Eq, PartialOrd, Ord)]
@@ -122,10 +120,12 @@ impl SeenEdge {
         }
     }
 
+    /// Swaps start and end, and reindexes the indices to reflect that.
     fn transpose(self, interpolation_params: barycentric_generators::BaryGen) -> Self {
         let existing = BaryIndex::new(self.index_x, self.index_y);
 
-        let swapped = interpolation_params.reindex_permutation([1, 0, 2], existing);
+        // let swapped = interpolation_params.reindex_permutation([1, 0, 2], existing);
+        let swapped = interpolation_params.reindex_permutation([0, 2, 1], existing);
 
         Self {
             start: self.end,
@@ -144,19 +144,22 @@ impl SeenEdge {
     }
 }
 
+/// Makes it so that the indices used are relative to the
+/// two edges baside `related`, while keeping the same chirality
+/// of the indices.
 fn normalize_index(
     idx: BaryIndex,
     interpolation_params: barycentric_generators::BaryGen,
     related: barycentric_generators::RelatedVertex,
 ) -> BaryIndex {
     match related {
-        // We use P2 by default, i.e. we use edges relative to P0 and P1.
-        barycentric_generators::RelatedVertex::P2 => idx,
+        // We use P0 by default, i.e. we use edges relative to P1 and P2.
+        barycentric_generators::RelatedVertex::P0 => idx,
 
-        barycentric_generators::RelatedVertex::P0 => {
+        barycentric_generators::RelatedVertex::P1 => {
             interpolation_params.reindex_permutation([1, 2, 0], idx)
         }
-        barycentric_generators::RelatedVertex::P1 => {
+        barycentric_generators::RelatedVertex::P2 => {
             interpolation_params.reindex_permutation([2, 0, 1], idx)
         }
     }
@@ -383,15 +386,13 @@ pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
                         | barycentric_generators::RelationMode::BeyondEdge
                 ));
 
-                to_add[relation.vertex.unwrap() as usize] |= true;
+                let vtx = relation.vertex.unwrap();
+
+                to_add[vtx as usize] |= true;
 
                 SeenEdge::new_relative_to(
-                    normalize_index(
-                        relation.index,
-                        interpolation_params,
-                        relation.vertex.unwrap(),
-                    ),
-                    relation.vertex.unwrap(),
+                    normalize_index(relation.index, interpolation_params, vtx),
+                    vtx,
                     tri,
                 )
             };
@@ -428,6 +429,8 @@ pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
 
             use barycentric_generators::RelatedVertex::*;
 
+            // If I am needed relative to any of the three edges,
+            // add my info into `pending_across_edges`.
             for (&related, &doit) in [P0, P1, P2].iter().zip(to_add.iter()) {
                 if !doit {
                     continue;
@@ -483,11 +486,12 @@ pub fn generate_indexed_strips<I: interpolation::Interpolator<T>, T: Clone>(
     values: &[T],
     triangles: &[[u32; 3]],
     interpolation_params: barycentric_generators::BaryGen,
-    spacer: Option<u32>,
 ) -> (Vec<T>, Vec<u32>) {
     let (vals, tris) = generate_indexed_points::<I, T>(values, triangles, interpolation_params);
 
-    let lines = crate::stripify::stripify(&tris, vals.len(), spacer);
+    let tris = tris.as_flattened();
+
+    let lines = stripify::mesh_to_linestrip(&tris, vals.len());
 
     (vals, lines)
 }
