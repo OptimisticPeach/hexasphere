@@ -1,6 +1,6 @@
 use crate::barycentric_generators::BaryCoords;
 
-use crate::definitions::{Float, Mat3, UInt, Vec3, atan2, sin_cos};
+use crate::definitions::{Float, Mat3, UInt, Vec, Vec3, atan2, sin_cos};
 
 pub trait Interpolator<T> {
     fn new(p0: T, p1: T, p2: T) -> Self;
