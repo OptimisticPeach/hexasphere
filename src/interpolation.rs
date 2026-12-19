@@ -2,23 +2,40 @@ use crate::barycentric_generators::BaryCoords;
 
 use crate::definitions::{Float, Mat3, UInt, Vec, Vec3, atan2, sin_cos};
 
+/// Used to interpolate between values of some kind.
 pub trait Interpolator<T> {
+    /// Sets up a new `Self`.
+    ///
+    /// Some interpolators might want to preprocess data, since `Self`
+    /// is constructed exactly once per source triangle, with potentially
+    /// dozens of points given inside.
     fn new(p0: T, p1: T, p2: T) -> Self;
 
+    /// Given the barycentric coordinates, what value do they correspond to?
     fn interpolate(&self, coords: BaryCoords) -> T;
 }
 
+/// More generic version of [`Interpolator`].
+///
+/// Notably allows you to interpolate multiple types simultaneously,
+/// so as to avoid needing to double compute the actual subdivisions
+/// again.
 pub trait IndirectInterpolator {
+    /// We're going to begin interpolating a triangle whose vertices
+    /// are associated with data at indices [p0, p1, p2].
     fn init_source(&mut self, p0: UInt, p1: UInt, p2: UInt);
 
+    /// Emit a datapoint with these coords.
     fn interpolate(&mut self, coords: BaryCoords);
 
+    /// Re-emit the data of an existing vertex, without interpolation.
     fn emit_vertex(&mut self, vtx: UInt);
 
+    /// What index do I use to refer to the next datapoint?
     fn len(&self) -> usize;
 }
 
-pub struct ProxyInterpolator<'a, 'b, T: Clone, I: Interpolator<T>> {
+pub(crate) struct ProxyInterpolator<'a, 'b, T: Clone, I: Interpolator<T>> {
     interp: Option<I>,
     items: &'a [T],
     result: &'b mut Vec<T>,

@@ -17,7 +17,7 @@
 //!   - [`generate_triangled_points`]
 //!   - [`generate_striped_points`]
 //!
-//! Subdivisions are specified in two parameters, (n, m). See [this](wikipedia) wikipedia page
+//! Subdivisions are specified in two parameters, (n, m). See [this][wikipedia] wikipedia page
 //! for a visual explanation of what these parameters do. Specifically, look at the triangle
 //! subdivision diagrams.
 //!
@@ -51,9 +51,17 @@
 //! }
 //! ```
 //!
-//! ## Advanced usage
+//! # Features
+//! - `std` (which is enabled by default) allows some algorithms to be slightly faster
+//!   over their `no_std` counterpart.
+//!   - Note: if `std` is disabled, you must enable the `libm` feature.
+//! - `v64` replaces all 32-bit definitions with their 64-bit counterparts. Only really
+//!   useful if you're subdividing to an incredibly fine precision (e.g. subdivision (2000, 2000)).
+//!
+//!
+//! # Advanced usage
 //! Suppose you had an extra number associated with your mesh and wanted to
-//! also interpolate that. Then you can use the [`IndirectInterpolator`](crate::interpolation::IndirectInterpolator)
+//! also interpolate that. Then you can use the [`IndirectInterpolator`]
 //! trait to set that up:
 //! ```rust
 //! # use glam::Vec3A as Vec3;
@@ -148,13 +156,6 @@
 //! }
 //! ```
 //!
-//! # Features
-//! - `std` (which is enabled by default) allows some algorithms to be slightly faster
-//!   over their `no_std` counterpart.
-//!   - Note: if `std` is disabled, you must enable the `libm` feature.
-//! - `v64` replaces all 32-bit definitions with their 64-bit counterparts. Only really
-//!   useful if you're subdividing to an incredibly fine precision (e.g. subdivision (2000, 2000)).
-//!
 //! [wikipedia]: https://en.wikipedia.org/wiki/List_of_geodesic_polyhedra_and_Goldberg_polyhedra#Icosahedral
 #![cfg_attr(not(feature = "std"), no_std)]
 
@@ -177,7 +178,7 @@ use crate::{
     interpolation::IndirectInterpolator,
 };
 
-pub use definitions::{Float, Int, Map, Set, UInt, Vec};
+pub(crate) use definitions::{Int, Map, Set, UInt, Vec};
 
 // Fields stored relative to the neighbour who would be looking for them.
 #[derive(Copy, Clone, Hash, PartialEq, Eq, PartialOrd, Ord)]
@@ -268,6 +269,8 @@ fn normalize_index(
     }
 }
 
+/// Generates the values associated with every new point in the subdivided shape,
+/// as specified by `interp`.
 pub fn generate_subdivided_indirect(
     interp: &mut impl IndirectInterpolator,
     triangles: &[[UInt; 3]],
@@ -326,6 +329,8 @@ pub fn generate_subdivided_indirect(
     }
 }
 
+/// Generates the values associated with every new point in the subdivided shape,
+/// using `I` as the interpolator for the provided `&[T]` of data.
 pub fn generate_subdivided_points<I: interpolation::Interpolator<T>, T: Clone>(
     values: &[T],
     triangles: &[[UInt; 3]],
@@ -342,6 +347,9 @@ pub fn generate_subdivided_points<I: interpolation::Interpolator<T>, T: Clone>(
     result
 }
 
+/// Generates the values associated with every new point in the subdivided shape,
+/// as specified by `interp`, and also emits a list of triangles whose indices
+/// index into the points emitted by `interp`.
 pub fn generate_triangled_indirect(
     interp: &mut impl IndirectInterpolator,
     triangles: &[[UInt; 3]],
@@ -586,6 +594,9 @@ pub fn generate_triangled_indirect(
     result_triangles
 }
 
+/// Generates the values associated with every new point in the subdivided shape,
+/// using `I` as the interpolator for the provided `&[T]` of data, and also emits
+/// a list of triangles whose indices index into the points emitted.
 pub fn generate_triangled_points<I: interpolation::Interpolator<T>, T: Clone>(
     values: &[T],
     triangles: &[[UInt; 3]],
@@ -602,6 +613,9 @@ pub fn generate_triangled_points<I: interpolation::Interpolator<T>, T: Clone>(
     (result, tris)
 }
 
+/// Generates the values associated with every new point in the subdivided shape,
+/// as specified by `interp`, and also emits a line strip whose indices
+/// index into the points emitted by `interp`.
 pub fn generate_striped_indirect(
     interp: &mut impl IndirectInterpolator,
     triangles: &[[UInt; 3]],
@@ -794,6 +808,9 @@ pub fn generate_striped_indirect(
     stripify::edges_to_linestrip(&result_edges, interp.len())
 }
 
+/// Generates the values associated with every new point in the subdivided shape,
+/// using `I` as the interpolator for the provided `&[T]` of data, and also emits
+/// a line strip whose indices index into the points emitted.
 pub fn generate_striped_points<I: interpolation::Interpolator<T>, T: Clone>(
     values: &[T],
     triangles: &[[UInt; 3]],
@@ -814,7 +831,7 @@ pub fn generate_striped_points<I: interpolation::Interpolator<T>, T: Clone>(
 mod tests {
     use crate::shapes::*;
 
-    use crate::Float;
+    use crate::definitions::Float;
 
     #[test]
     fn do_not_crash() {

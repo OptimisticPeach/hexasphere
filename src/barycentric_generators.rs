@@ -50,6 +50,7 @@ pub struct BaryGen {
 }
 
 impl BaryGen {
+    /// Returns `None` if you pass in `(0, 0)`.
     pub fn new(n: UInt, m: UInt) -> Option<Self> {
         if n == 0 && m == 0 {
             return None;
@@ -67,6 +68,11 @@ impl BaryGen {
         Some(me)
     }
 
+    /// Determines if the canonical triangle contains the given BaryIndex.
+    ///
+    /// Returns:
+    /// - How it is related in a [`RelationMode`], and
+    /// - To which vertex it is related in a [`RelatedVertex`] if applicable.
     pub fn contains_bary_index(
         &self,
         BaryIndex { x, y }: BaryIndex,
@@ -165,6 +171,8 @@ impl BaryGen {
         })
     }
 
+    /// Convert the barycentric index into an actual trio of barycentric coordinates
+    /// which can be used for interpolation.
     pub fn bary_index_to_coord(self, BaryIndex { x, y }: BaryIndex) -> BaryCoords {
         let coord_1_num = self.n * self.n - self.n * y - (self.n + self.m) * x;
         let coord_2_num = self.n * (x + self.m) - self.m * y;
@@ -175,7 +183,7 @@ impl BaryGen {
         )
     }
 
-    // The indices/integer coordinates of the actual vertices of the triangle.
+    /// The indices/integer coordinates of the actual vertices of the triangle.
     pub const fn all_vertex_indices(self) -> (BaryIndex, BaryIndex, BaryIndex) {
         (
             BaryIndex { x: -self.m, y: 0 },
