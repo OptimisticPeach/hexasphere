@@ -1,39 +1,144 @@
 //! Library for subdividing shapes made of triangles.
 //!
-//! This library defines [`Subdivided<T, S>`](Subdivided). This struct
-//! allows one to define a base shape using `S` and the
-//! [`BaseShape`] trait, and to subdivide it using the
-//! interpolation functions defined as part of `S`.
+//! This library provides:
+//! - Beginning shape geometry:
+//!   - [`shapes::triangle`]
+//!   - [`shapes::square`]
+//!   - [`shapes::cube`]
+//!   - [`shapes::normalized_cube`]
+//!   - [`shapes::tetrahedron`]
+//!   - [`shapes::icosahedron`]
+//! - Generic methods to subdivide arbitrary geometry with arbitrary attributes:
+//!   - [`generate_subdivided_indirect`]: just the points are generated.
+//!   - [`generate_triangled_indirect`]: triangle indices are emitted.
+//!   - [`generate_striped_indirect`]: line strip indices are emitted.
+//! - Convenience functions that only do interpolation on a single type (like a `Vec3` for position):
+//!   - [`generate_subdivided_points`]
+//!   - [`generate_triangled_points`]
+//!   - [`generate_striped_points`]
 //!
-//! Shapes define the starting vertices and triangles, as well as
-//! the type of interpolation used and thus the smooth shape that is approximated.
-//! These provided shapes generate **spheres**:
+//! Subdivisions are specified in two parameters, (n, m). See [this](wikipedia) wikipedia page
+//! for a visual explanation of what these parameters do. Specifically, look at the triangle
+//! subdivision diagrams.
 //!
-//! - [`shapes::CubeSphere`] (cube)
-//! - [`shapes::IcoSphere`] (icosahedron)
-//! - [`shapes::NormIcoSphere`] (icosahedron)
-//! - [`shapes::TetraSphere`] (tetrahedron)
-//!
-//! Two flat shapes are also provided:
-//!
-//! - [`shapes::SquarePlane`]
-//! - [`shapes::TrianglePlane`]
+//! Most of the time, you're looking for subdivisions of the shape (0, n).
 //!
 //! ## Example usage
 //!
 //! ```rust
-//! use hexasphere::shapes::IcoSphere;
+//! use hexasphere::shapes::icosahedron;
 //!
-//! // Create a new sphere with 20 subdivisions
+//! // Create a new sphere with (10, 3) subdivisions
 //! // an no data associated with the vertices.
-//! let sphere = IcoSphere::new(20, |_| ());
+//! let (points, triangles) = hexasphere::generate_triangled_points::<
+//!     hexasphere::interpolation::SphericalInterpolator, _
+//! >(
+//!     &icosahedron::INITIAL_POINTS,
+//!     &icosahedron::TRIANGLES,
+//!     (10, 3)
+//! );
 //!
-//! let points = sphere.raw_points();
 //! for p in points {
 //!     println!("{:?} is a point on the sphere!", p);
 //! }
-//! let indices = sphere.get_all_indices();
-//! for triangle in indices.chunks(3) {
+//! for triangle in triangles {
+//!     println!(
+//!         "[{}, {}, {}] is a triangle on the resulting shape",
+//!         triangle[0],
+//!         triangle[1],
+//!         triangle[2],
+//!     );
+//! }
+//! ```
+//!
+//! ## Advanced usage
+//! Suppose you had an extra number associated with your mesh and wanted to
+//! also interpolate that. Then you can use the [`IndirectInterpolator`](crate::interpolation::IndirectInterpolator)
+//! trait to set that up:
+//! ```rust
+//! # use glam::Vec3A as Vec3;
+//! use hexasphere::interpolation::{
+//!     LinearInterpolator, SphericalInterpolator, IndirectInterpolator, Interpolator
+//! };
+//! use hexasphere::barycentric_generators::BaryCoords;
+//!
+//! struct MyInterpolator<'a, 'b> {
+//!     start_positions: &'a [Vec3],
+//!     result_positions: &'b mut Vec<Vec3>,
+//!     position_interp: Option<SphericalInterpolator>,
+//!
+//!     start_extras: &'a [f32],
+//!     result_extras: &'b mut Vec<f32>,
+//!     extras_interp: Option<LinearInterpolator<f32>>,
+//! }
+//!
+//! impl<'a, 'b> IndirectInterpolator for MyInterpolator<'a, 'b> {
+//!     fn init_source(&mut self, p0: u32, p1: u32, p2: u32) {
+//!         self.position_interp = Some(SphericalInterpolator::new(
+//!             self.start_positions[p0 as usize],
+//!             self.start_positions[p1 as usize],
+//!             self.start_positions[p2 as usize],
+//!         ));
+//!
+//!         self.extras_interp = Some(LinearInterpolator::new(
+//!             self.start_extras[p0 as usize],
+//!             self.start_extras[p1 as usize],
+//!             self.start_extras[p2 as usize],
+//!         ));
+//!     }
+//!
+//!     fn interpolate(&mut self, coords: BaryCoords) {
+//!         self.result_positions.push(
+//!             self.position_interp.as_ref().unwrap().interpolate(coords)
+//!         );
+//!         self.result_extras.push(
+//!             self.extras_interp.as_ref().unwrap().interpolate(coords)
+//!         );
+//!     }
+//!
+//!     fn emit_vertex(&mut self, vtx: u32) {
+//!         self.result_positions.push(self.start_positions[vtx as usize]);
+//!         self.result_extras.push(self.start_extras[vtx as usize]);
+//!     }
+//!
+//!     fn len(&self) -> usize {
+//!         self.result_positions.len()
+//!     }
+//! }
+//!
+//! use hexasphere::shapes::cube;
+//!
+//! let start_positions = &cube::INITIAL_POINTS;
+//! let triangles = &cube::TRIANGLES;
+//! // Some extra data we've associated with each point.
+//! let start_extras = &[1.0, 2.0, 3.0, 1.0, 4.0, 2.0, 5.0, -2.0];
+//!
+//! let mut result_positions = Vec::new();
+//! let mut result_extras = Vec::new();
+//!
+//! let mut interpolator = MyInterpolator {
+//!     start_positions,
+//!     result_positions: &mut result_positions,
+//!     position_interp: None,
+//!
+//!     start_extras,
+//!     result_extras: &mut result_extras,
+//!     extras_interp: None,
+//! };
+//!
+//! let triangles = hexasphere::generate_triangled_indirect(
+//!     &mut interpolator,
+//!     &triangles[..],
+//!     hexasphere::barycentric_generators::BaryGen::new(2, 3).unwrap()
+//! );
+//!
+//! for p in result_positions {
+//!     println!("{:?} is a point on the cube sphere!", p);
+//! }
+//! for e in result_extras {
+//!     println!("{:?} is an associated value on the cube sphere!", e);
+//! }
+//! for triangle in triangles {
 //!     println!(
 //!         "[{}, {}, {}] is a triangle on the resulting shape",
 //!         triangle[0],
@@ -44,9 +149,13 @@
 //! ```
 //!
 //! # Features
-//! - `adjacency` allows the user to create neighbour maps from
-//!   the indices provided by the `Subdivided` struct.
+//! - `std` (which is enabled by default) allows some algorithms to be slightly faster
+//!   over their `no_std` counterpart.
+//!   - Note: if `std` is disabled, you must enable the `libm` feature.
+//! - `v64` replaces all 32-bit definitions with their 64-bit counterparts. Only really
+//!   useful if you're subdividing to an incredibly fine precision (e.g. subdivision (2000, 2000)).
 //!
+//! [wikipedia]: https://en.wikipedia.org/wiki/List_of_geodesic_polyhedra_and_Goldberg_polyhedra#Icosahedral
 #![cfg_attr(not(feature = "std"), no_std)]
 
 #[cfg(all(not(feature = "std"), not(feature = "libm")))]
@@ -220,8 +329,10 @@ pub fn generate_subdivided_indirect(
 pub fn generate_subdivided_points<I: interpolation::Interpolator<T>, T: Clone>(
     values: &[T],
     triangles: &[[UInt; 3]],
-    interpolation_params: barycentric_generators::BaryGen,
+    (n, m): (u32, u32),
 ) -> Vec<T> {
+    let interpolation_params = crate::barycentric_generators::BaryGen::new(n, m).unwrap();
+
     let mut result = Vec::new();
 
     let mut interp = interpolation::ProxyInterpolator::<T, I>::new(values, &mut result);
@@ -478,8 +589,10 @@ pub fn generate_triangled_indirect(
 pub fn generate_triangled_points<I: interpolation::Interpolator<T>, T: Clone>(
     values: &[T],
     triangles: &[[UInt; 3]],
-    interpolation_params: barycentric_generators::BaryGen,
+    (n, m): (u32, u32),
 ) -> (Vec<T>, Vec<[UInt; 3]>) {
+    let interpolation_params = barycentric_generators::BaryGen::new(n, m).unwrap();
+
     let mut result = Vec::new();
 
     let mut interp = interpolation::ProxyInterpolator::<T, I>::new(values, &mut result);
@@ -684,8 +797,10 @@ pub fn generate_striped_indirect(
 pub fn generate_striped_points<I: interpolation::Interpolator<T>, T: Clone>(
     values: &[T],
     triangles: &[[UInt; 3]],
-    interpolation_params: barycentric_generators::BaryGen,
+    (n, m): (u32, u32),
 ) -> (Vec<T>, Vec<UInt>) {
+    let interpolation_params = crate::barycentric_generators::BaryGen::new(n, m).unwrap();
+
     let mut result = Vec::new();
 
     let mut interp = interpolation::ProxyInterpolator::<T, I>::new(values, &mut result);
@@ -720,16 +835,15 @@ mod tests {
         let sizes = [(0, 1), (1, 0), (2, 3), (2, 4), (1, 7), (6, 3)];
 
         for (pts, tris) in shapes {
-            for (n, m) in sizes {
-                let params = crate::barycentric_generators::BaryGen::new(n, m).unwrap();
+            for size in sizes {
                 crate::generate_subdivided_points::<crate::interpolation::LinearInterpolator<_>, _>(
-                    pts, tris, params,
+                    pts, tris, size,
                 );
                 crate::generate_triangled_points::<crate::interpolation::LinearInterpolator<_>, _>(
-                    pts, tris, params,
+                    pts, tris, size,
                 );
                 crate::generate_striped_points::<crate::interpolation::LinearInterpolator<_>, _>(
-                    pts, tris, params,
+                    pts, tris, size,
                 );
             }
         }
@@ -752,12 +866,11 @@ mod tests {
         let sizes = [(0, 1), (1, 0), (2, 3), (2, 4), (1, 7), (6, 3)];
 
         for (pts, tris) in shapes {
-            for (n, m) in sizes {
-                let params = crate::barycentric_generators::BaryGen::new(n, m).unwrap();
+            for size in sizes {
                 let (pts, tris) = crate::generate_triangled_points::<
                     crate::interpolation::LinearInterpolator<_>,
                     _,
-                >(pts, tris, params);
+                >(pts, tris, size);
 
                 for tri in tris {
                     let [a, b, c] = tri.map(|v| pts[v as usize]);
@@ -792,13 +905,11 @@ mod tests {
         let sizes = [(0, 1), (1, 0), (2, 3), (2, 4), (1, 7), (6, 3)];
 
         for (pts, tris) in shapes {
-            for (n, m) in sizes {
-                let params = crate::barycentric_generators::BaryGen::new(n, m).unwrap();
-
+            for size in sizes {
                 let new_pts = crate::generate_subdivided_points::<
                     crate::interpolation::NormedInterpolator,
                     _,
-                >(pts, tris, params);
+                >(pts, tris, size);
 
                 for pt in &new_pts {
                     assert!((pt.length() - 1.0).abs() < 10.0 * Float::EPSILON);
@@ -807,7 +918,7 @@ mod tests {
                 let new_pts = crate::generate_subdivided_points::<
                     crate::interpolation::SphericalInterpolator,
                     _,
-                >(pts, tris, params);
+                >(pts, tris, size);
 
                 for pt in &new_pts {
                     assert!((pt.length() - 1.0).abs() < 10.0 * Float::EPSILON);

@@ -19,7 +19,6 @@ pub trait IndirectInterpolator {
 }
 
 pub struct ProxyInterpolator<'a, 'b, T: Clone, I: Interpolator<T>> {
-    vals: Option<[UInt; 3]>,
     interp: Option<I>,
     items: &'a [T],
     result: &'b mut Vec<T>,
@@ -28,7 +27,6 @@ pub struct ProxyInterpolator<'a, 'b, T: Clone, I: Interpolator<T>> {
 impl<'a, 'b, T: Clone, I: Interpolator<T>> ProxyInterpolator<'a, 'b, T, I> {
     pub fn new(items: &'a [T], desination: &'b mut Vec<T>) -> Self {
         Self {
-            vals: None,
             interp: None,
             items,
             result: desination,
@@ -40,8 +38,6 @@ impl<'a, 'b, T: Clone, I: Interpolator<T>> IndirectInterpolator
     for ProxyInterpolator<'a, 'b, T, I>
 {
     fn init_source(&mut self, p0: UInt, p1: UInt, p2: UInt) {
-        self.vals = Some([p0, p1, p2]);
-
         let interp = I::new(
             self.items[p0 as usize].clone(),
             self.items[p1 as usize].clone(),
