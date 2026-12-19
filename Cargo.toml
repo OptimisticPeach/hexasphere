@@ -1,15 +1,15 @@
 [package]
 name = "hexasphere"
-version = "20.0.0"
+version = "21.0.0"
 authors = ["OptimisticPeach <patrikbuhring@gmail.com>"]
 edition = "2024"
 description = """
-A library to evenly tile hexagons on a sphere.
+A library to subdivide meshes in interesting ways.
 """
 readme = "readme.md"
 repository = "https://github.com/OptimisticPeach/hexasphere.git"
 license = "MIT OR Apache-2.0"
-keywords = ["gamedev", "graphics", "hexagons", "sphere", "math"]
+keywords = ["gamedev", "graphics", "mesh", "sphere", "math"]
 categories = [
     "algorithms",
     "data-structures",
