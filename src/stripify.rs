@@ -22,7 +22,18 @@ pub fn mesh_to_linestrip(triangles: &[UInt], num_vertices: usize) -> Vec<UInt> {
     edges.sort_unstable();
     edges.dedup();
 
-    // Next, make sure all edges have parity 2, and simultaneously
+    edges_to_linestrip(&edges, num_vertices)
+}
+
+/// Converts a list of edges into a linestrip mesh for wireframe rendering.
+///
+/// Uses Hierholzer's algorithm internally.
+///
+/// Uses the vertex at `num_vertices` as a spacer.
+///
+/// Requires that `edges` be sorted, deduplicated, and bidirectional.
+pub fn edges_to_linestrip(edges: &[(UInt, UInt)], num_vertices: usize) -> Vec<UInt> {
+    // Make sure all edges have parity 2, and simultaneously
     // build a list of <beginning, len> so we can "pop" edges off as
     // needed.
     let mut extra_edges = Vec::new();
