@@ -1,4 +1,4 @@
-use crate::definitions::{Float, IVec2, Int, UInt};
+use crate::definitions::{Float, IVec2, Int};
 
 // A very messy desmos implementation can be found here:
 // - https://www.desmos.com/calculator/ndelhghbe9
@@ -28,7 +28,7 @@ impl core::fmt::Debug for BaryCoords {
 ///
 /// _Roughly_ these will go from top to bottom, but it's not quite
 /// as straightforward.
-pub type BaryIndex = IVec2;
+pub(crate) type BaryIndex = IVec2;
 
 /// Generates the barycentric coordinates for the triangle subdivision
 /// for frequency (n,m) geodesic polyhedra.
@@ -51,7 +51,7 @@ pub struct BaryGen {
 
 impl BaryGen {
     /// Returns `None` if you pass in `(0, 0)`.
-    pub fn new(n: UInt, m: UInt) -> Option<Self> {
+    pub fn new(n: usize, m: usize) -> Option<Self> {
         if n == 0 && m == 0 {
             return None;
         }
@@ -73,7 +73,7 @@ impl BaryGen {
     /// Returns:
     /// - How it is related in a [`RelationMode`], and
     /// - To which vertex it is related in a [`RelatedVertex`] if applicable.
-    pub fn contains_bary_index(
+    pub(crate) fn contains_bary_index(
         &self,
         BaryIndex { x, y }: BaryIndex,
     ) -> (RelationMode, Option<RelatedVertex>) {
@@ -115,43 +115,7 @@ impl BaryGen {
         }
     }
 
-    /// Generates all the barycentric indices (not coordinates) for points
-    /// within this triangle, including vertex points and edge points.
-    pub fn all_bary_indices(self) -> impl Iterator<Item = BaryIndex> {
-        let range = (-self.m)..(self.n + 1);
-
-        range.clone().flat_map(move |x| {
-            range.clone().filter_map(move |y| {
-                let idx = BaryIndex { x, y };
-                if let (RelationMode::Mine | RelationMode::SharedEdge | RelationMode::Vertex, _) =
-                    self.contains_bary_index(idx)
-                {
-                    Some(idx)
-                } else {
-                    None
-                }
-            })
-        })
-    }
-
-    /// Generates all the barycentric indices (not coordinates) for points
-    /// strictly within this triangle, i.e. excluding vertex and edge points.
-    pub fn all_strict_bary_indices(self) -> impl Iterator<Item = BaryIndex> {
-        let range = (-self.m)..(self.n + 1);
-
-        range.clone().flat_map(move |x| {
-            range.clone().filter_map(move |y| {
-                let idx = BaryIndex { x, y };
-                if let (RelationMode::Mine, _) = self.contains_bary_index(idx) {
-                    Some(idx)
-                } else {
-                    None
-                }
-            })
-        })
-    }
-
-    pub fn all_indices_with_relations(
+    pub(crate) fn all_indices_with_relations(
         self,
     ) -> impl Iterator<Item = (BaryIndex, RelationMode, Option<RelatedVertex>)> {
         let range = (-self.m)..(self.n + 1);
@@ -173,7 +137,7 @@ impl BaryGen {
 
     /// Convert the barycentric index into an actual trio of barycentric coordinates
     /// which can be used for interpolation.
-    pub fn bary_index_to_coord(self, BaryIndex { x, y }: BaryIndex) -> BaryCoords {
+    pub(crate) fn bary_index_to_coord(self, BaryIndex { x, y }: BaryIndex) -> BaryCoords {
         let coord_1_num = self.n * self.n - self.n * y - (self.n + self.m) * x;
         let coord_2_num = self.n * (x + self.m) - self.m * y;
 
@@ -184,7 +148,7 @@ impl BaryGen {
     }
 
     /// The indices/integer coordinates of the actual vertices of the triangle.
-    pub const fn all_vertex_indices(self) -> (BaryIndex, BaryIndex, BaryIndex) {
+    pub(crate) const fn all_vertex_indices(self) -> (BaryIndex, BaryIndex, BaryIndex) {
         (
             BaryIndex { x: -self.m, y: 0 },
             BaryIndex {
@@ -196,7 +160,7 @@ impl BaryGen {
     }
 
     /// Follows diagram on [`Self::index_relation`].
-    pub fn indices_of_opposite_0(self) -> (BaryIndex, BaryIndex, BaryIndex) {
+    pub(crate) fn indices_of_opposite_0(self) -> (BaryIndex, BaryIndex, BaryIndex) {
         let (_, p1, p2) = self.all_vertex_indices();
 
         let p_opp_0 = BaryIndex {
@@ -208,7 +172,7 @@ impl BaryGen {
     }
 
     /// Follows diagram on [`Self::index_relation`].
-    pub fn indices_of_opposite_1(self) -> (BaryIndex, BaryIndex, BaryIndex) {
+    pub(crate) fn indices_of_opposite_1(self) -> (BaryIndex, BaryIndex, BaryIndex) {
         let (p0, _, p2) = self.all_vertex_indices();
 
         let p_opp_1 = BaryIndex {
@@ -220,7 +184,7 @@ impl BaryGen {
     }
 
     /// Follows diagram on [`Self::index_relation`].
-    pub fn indices_of_opposite_2(self) -> (BaryIndex, BaryIndex, BaryIndex) {
+    pub(crate) fn indices_of_opposite_2(self) -> (BaryIndex, BaryIndex, BaryIndex) {
         let (p0, p1, _) = self.all_vertex_indices();
 
         let p_opp_2 = BaryIndex {
@@ -258,7 +222,7 @@ impl BaryGen {
     ///               \ /
     ///                0
     ///
-    pub fn index_relation(self, index: BaryIndex) -> IndexRelation {
+    pub(crate) fn index_relation(self, index: BaryIndex) -> IndexRelation {
         let (mode, relation) = self.contains_bary_index(index);
 
         let mapping_coords = relation.map(|x| match x {
@@ -323,7 +287,11 @@ impl BaryGen {
     /// ```
     ///
     /// I.e. passing in S = [0, 1, 2] does nothing.
-    pub fn reindex_permutation(self, permutation: [usize; 3], index: BaryIndex) -> BaryIndex {
+    pub(crate) fn reindex_permutation(
+        self,
+        permutation: [usize; 3],
+        index: BaryIndex,
+    ) -> BaryIndex {
         let existing_coords = self.all_vertex_indices();
 
         let list_coords = [existing_coords.0, existing_coords.1, existing_coords.2];
@@ -339,7 +307,7 @@ impl BaryGen {
 }
 
 #[derive(Copy, Clone, Debug, PartialEq)]
-pub enum RelationMode {
+pub(crate) enum RelationMode {
     Mine,
     SharedEdge,
     Vertex,
@@ -347,14 +315,14 @@ pub enum RelationMode {
 }
 
 #[derive(Copy, Clone, Debug)]
-pub enum RelatedVertex {
+pub(crate) enum RelatedVertex {
     P0,
     P1,
     P2,
 }
 
 #[derive(Copy, Clone, Debug)]
-pub struct IndexRelation {
+pub(crate) struct IndexRelation {
     pub mode: RelationMode,
     pub index: BaryIndex,
     pub vertex: Option<RelatedVertex>,
@@ -392,99 +360,4 @@ fn affine_integer_transform(
 
     // If this doesn't end up being an integer, then oh well.
     result / denom
-}
-
-/// Assuming this standard mapping:
-///
-/// ```txt
-/// 0-----------1   0   0-----------1
-///  \         /   / \   \         /
-///   \   X   /   /   \   \       /
-///    \     /   /     \   \     /
-///     \   /   /   A   \   \   /
-///      \ /   /         \   \ /
-///       2   2-----------1   2
-///           0-----------1
-///            \         /
-///             \       /
-///              \     /
-///               \   /
-///                \ /
-///                 2
-/// ```
-///
-/// Find, given the indices of A and X, the permutation that transforms
-/// from the above diagram to the real X.
-pub fn find_permutation(
-    my_indices: [UInt; 3],
-    other_indices: [UInt; 3],
-    on_edge_opposite: RelatedVertex,
-) -> [usize; 3] {
-    let my_edge_first;
-    let my_edge_second;
-
-    match on_edge_opposite {
-        RelatedVertex::P0 => (my_edge_first, my_edge_second) = (my_indices[1], my_indices[2]),
-        RelatedVertex::P1 => (my_edge_first, my_edge_second) = (my_indices[2], my_indices[0]),
-        RelatedVertex::P2 => (my_edge_first, my_edge_second) = (my_indices[0], my_indices[1]),
-    }
-
-    fn find<T: PartialEq>(elem: T, list: [T; 3]) -> usize {
-        if elem == list[0] {
-            0
-        } else if elem == list[1] {
-            1
-        } else {
-            2
-        }
-    }
-
-    let found_first = find(my_edge_first, other_indices);
-    let found_second = find(my_edge_second, other_indices);
-
-    // (0 + 1 + 2) - (0 + 1) = 2, etc.
-    let remaining_idx = 3 - found_first - found_second;
-
-    match on_edge_opposite {
-        RelatedVertex::P0 => [found_second, found_first, remaining_idx],
-        RelatedVertex::P1 => [remaining_idx, found_second, found_first],
-        RelatedVertex::P2 => [found_first, remaining_idx, found_second],
-    }
-}
-
-#[cfg(test)]
-mod test {
-    use crate::barycentric_generators::{RelatedVertex, find_permutation};
-
-    #[test]
-    fn permutations_sensible() {
-        let my_indices = [7, 8, 12];
-
-        let other_indices = [12, 7, 4];
-        let wanted_indices = [4, 7, 12];
-        let side = RelatedVertex::P1;
-
-        let permutation = find_permutation(my_indices, other_indices, side);
-
-        assert_eq!(permutation, [2, 1, 0]);
-        assert_eq!(permutation.map(|x| other_indices[x]), wanted_indices);
-
-        let other_indices = [8, 7, 42];
-        let wanted_indices = [7, 42, 8];
-        let side = RelatedVertex::P2;
-
-        let permutation = find_permutation(my_indices, other_indices, side);
-
-        assert_eq!(permutation, [1, 2, 0]);
-        assert_eq!(permutation.map(|x| other_indices[x]), wanted_indices);
-
-        let other_indices = [3, 8, 12];
-        let wanted_indices = [12, 8, 3];
-        let side = RelatedVertex::P0;
-
-        let permutation = find_permutation(my_indices, other_indices, side);
-
-        assert_eq!(permutation, [2, 1, 0]);
-        assert_eq!(permutation.map(|x| other_indices[x]), wanted_indices);
-    }
 }

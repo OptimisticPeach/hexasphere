@@ -81,35 +81,54 @@ impl<'a, 'b, T: Clone, I: Interpolator<T>> IndirectInterpolator
 /// Performs regular linear interpolation.
 ///
 /// AKA computes the convex combination of the three points it's given.
-pub struct LinearInterpolator<T>(T, T, T);
+pub struct ArrayInterpolator<const N: usize>([[Float; N]; 3]);
 
-impl<T> Interpolator<T> for LinearInterpolator<T>
-where
-    T: core::ops::Add<T, Output = T> + core::ops::Mul<Float, Output = T> + Copy,
-{
-    fn new(p0: T, p1: T, p2: T) -> Self {
-        Self(p0, p1, p2)
+impl<const N: usize> Interpolator<[Float; N]> for ArrayInterpolator<N> {
+    fn new(p0: [Float; N], p1: [Float; N], p2: [Float; N]) -> Self {
+        Self([p0, p1, p2])
     }
 
-    fn interpolate(&self, coords: BaryCoords) -> T {
+    fn interpolate(&self, coords: BaryCoords) -> [Float; N] {
+        let mut result = [0.0; N];
+
         let w2 = 1.0 - coords.0 - coords.1;
 
-        self.0 * coords.0 + self.1 * coords.1 + self.2 * w2
+        for i in 0..N {
+            result[i] = self.0[0][i] * coords.0 + self.0[1][i] * coords.1 + self.0[2][i] * w2
+        }
+
+        result
+    }
+}
+
+pub struct FloatInterpolator([Float; 3]);
+
+impl Interpolator<Float> for FloatInterpolator {
+    fn new(p0: Float, p1: Float, p2: Float) -> Self {
+        FloatInterpolator([p0, p1, p2])
+    }
+
+    fn interpolate(&self, coords: BaryCoords) -> Float {
+        let w2 = 1.0 - coords.0 - coords.1;
+
+        self.0[0] * coords.0 + self.0[1] * coords.1 + self.0[2] * w2
     }
 }
 
 /// Normalizes the linear interpolation of the three points passed to it.
 ///
 /// This is a "cheaper" spherical interpolator, but can yield worse results.
-pub struct NormedInterpolator(LinearInterpolator<Vec3>);
+pub struct NormedInterpolator([Vec3; 3]);
 
-impl Interpolator<Vec3> for NormedInterpolator {
-    fn new(p0: Vec3, p1: Vec3, p2: Vec3) -> Self {
-        Self(LinearInterpolator(p0, p1, p2))
+impl Interpolator<[Float; 3]> for NormedInterpolator {
+    fn new(p0: [Float; 3], p1: [Float; 3], p2: [Float; 3]) -> Self {
+        Self([p0, p1, p2].map(Into::into))
     }
 
-    fn interpolate(&self, coords: BaryCoords) -> Vec3 {
-        self.0.interpolate(coords).normalize()
+    fn interpolate(&self, coords: BaryCoords) -> [Float; 3] {
+        (self.0[0] * coords.0 + self.0[1] * coords.1 + self.0[2] * (1.0 - coords.0 - coords.1))
+            .normalize()
+            .into()
     }
 }
 
@@ -121,8 +140,10 @@ pub struct SphericalInterpolator {
     distances: [Float; 3],
 }
 
-impl Interpolator<Vec3> for SphericalInterpolator {
-    fn new(p0: Vec3, p1: Vec3, p2: Vec3) -> Self {
+impl Interpolator<[Float; 3]> for SphericalInterpolator {
+    fn new(p0: [Float; 3], p1: [Float; 3], p2: [Float; 3]) -> Self {
+        let [p0, p1, p2] = [p0, p1, p2].map(Vec3::from);
+
         Self {
             total_area: 2.0
                 * atan2(
@@ -138,7 +159,7 @@ impl Interpolator<Vec3> for SphericalInterpolator {
         }
     }
 
-    fn interpolate(&self, coords: BaryCoords) -> Vec3 {
+    fn interpolate(&self, coords: BaryCoords) -> [Float; 3] {
         // To understand this method:
         // Recall that the area of a spherical triangle with points A, B, C
         // can be computed as:
@@ -205,10 +226,12 @@ impl Interpolator<Vec3> for SphericalInterpolator {
         cfg_select! {
             feature = "v64" => Mat3::from_cols(n0, n1, n2)
                 .inverse()
-                .transpose_mul_vec3(Vec3::new(c0, c1, c2)),
+                .transpose_mul_vec3(Vec3::new(c0, c1, c2))
+                .into(),
             not(feature = "v64") => Mat3::from_cols(n0, n1, n2)
                 .inverse()
-                .transpose_mul_vec3a(Vec3::new(c0, c1, c2)),
+                .transpose_mul_vec3a(Vec3::new(c0, c1, c2))
+                .into(),
         }
     }
 }

@@ -64,20 +64,19 @@
 //! also interpolate that. Then you can use the [`IndirectInterpolator`]
 //! trait to set that up:
 //! ```rust
-//! # use glam::Vec3A as Vec3;
 //! use hexasphere::interpolation::{
-//!     LinearInterpolator, SphericalInterpolator, IndirectInterpolator, Interpolator
+//!     FloatInterpolator, SphericalInterpolator, IndirectInterpolator, Interpolator
 //! };
 //! use hexasphere::barycentric_generators::BaryCoords;
 //!
 //! struct MyInterpolator<'a, 'b> {
-//!     start_positions: &'a [Vec3],
-//!     result_positions: &'b mut Vec<Vec3>,
+//!     start_positions: &'a [[f32; 3]],
+//!     result_positions: &'b mut Vec<[f32; 3]>,
 //!     position_interp: Option<SphericalInterpolator>,
 //!
 //!     start_extras: &'a [f32],
 //!     result_extras: &'b mut Vec<f32>,
-//!     extras_interp: Option<LinearInterpolator<f32>>,
+//!     extras_interp: Option<FloatInterpolator>,
 //! }
 //!
 //! impl<'a, 'b> IndirectInterpolator for MyInterpolator<'a, 'b> {
@@ -88,7 +87,7 @@
 //!             self.start_positions[p2 as usize],
 //!         ));
 //!
-//!         self.extras_interp = Some(LinearInterpolator::new(
+//!         self.extras_interp = Some(FloatInterpolator::new(
 //!             self.start_extras[p0 as usize],
 //!             self.start_extras[p1 as usize],
 //!             self.start_extras[p2 as usize],
@@ -334,7 +333,7 @@ pub fn generate_subdivided_indirect(
 pub fn generate_subdivided_points<I: interpolation::Interpolator<T>, T: Clone>(
     values: &[T],
     triangles: &[[UInt; 3]],
-    (n, m): (u32, u32),
+    (n, m): (usize, usize),
 ) -> Vec<T> {
     let interpolation_params = crate::barycentric_generators::BaryGen::new(n, m).unwrap();
 
@@ -600,7 +599,7 @@ pub fn generate_triangled_indirect(
 pub fn generate_triangled_points<I: interpolation::Interpolator<T>, T: Clone>(
     values: &[T],
     triangles: &[[UInt; 3]],
-    (n, m): (u32, u32),
+    (n, m): (usize, usize),
 ) -> (Vec<T>, Vec<[UInt; 3]>) {
     let interpolation_params = barycentric_generators::BaryGen::new(n, m).unwrap();
 
@@ -814,7 +813,7 @@ pub fn generate_striped_indirect(
 pub fn generate_striped_points<I: interpolation::Interpolator<T>, T: Clone>(
     values: &[T],
     triangles: &[[UInt; 3]],
-    (n, m): (u32, u32),
+    (n, m): (usize, usize),
 ) -> (Vec<T>, Vec<UInt>) {
     let interpolation_params = crate::barycentric_generators::BaryGen::new(n, m).unwrap();
 
@@ -831,7 +830,7 @@ pub fn generate_striped_points<I: interpolation::Interpolator<T>, T: Clone>(
 mod tests {
     use crate::shapes::*;
 
-    use crate::definitions::Float;
+    use crate::definitions::{Float, Vec3};
 
     #[test]
     fn do_not_crash() {
@@ -853,13 +852,13 @@ mod tests {
 
         for (pts, tris) in shapes {
             for size in sizes {
-                crate::generate_subdivided_points::<crate::interpolation::LinearInterpolator<_>, _>(
+                crate::generate_subdivided_points::<crate::interpolation::ArrayInterpolator<_>, _>(
                     pts, tris, size,
                 );
-                crate::generate_triangled_points::<crate::interpolation::LinearInterpolator<_>, _>(
+                crate::generate_triangled_points::<crate::interpolation::ArrayInterpolator<_>, _>(
                     pts, tris, size,
                 );
-                crate::generate_striped_points::<crate::interpolation::LinearInterpolator<_>, _>(
+                crate::generate_striped_points::<crate::interpolation::ArrayInterpolator<_>, _>(
                     pts, tris, size,
                 );
             }
@@ -885,12 +884,14 @@ mod tests {
         for (pts, tris) in shapes {
             for size in sizes {
                 let (pts, tris) = crate::generate_triangled_points::<
-                    crate::interpolation::LinearInterpolator<_>,
+                    crate::interpolation::ArrayInterpolator<_>,
                     _,
                 >(pts, tris, size);
 
                 for tri in tris {
-                    let [a, b, c] = tri.map(|v| pts[v as usize]);
+                    let tri = tri.map(|v| pts[v as usize]);
+
+                    let [a, b, c] = tri.map(Vec3::from);
 
                     let normal = (b - a).cross(c - a);
 
@@ -928,7 +929,8 @@ mod tests {
                     _,
                 >(pts, tris, size);
 
-                for pt in &new_pts {
+                for &pt in &new_pts {
+                    let pt = Vec3::from(pt);
                     assert!((pt.length() - 1.0).abs() < 10.0 * Float::EPSILON);
                 }
 
@@ -937,7 +939,8 @@ mod tests {
                     _,
                 >(pts, tris, size);
 
-                for pt in &new_pts {
+                for &pt in &new_pts {
+                    let pt = Vec3::from(pt);
                     assert!((pt.length() - 1.0).abs() < 10.0 * Float::EPSILON);
                 }
             }

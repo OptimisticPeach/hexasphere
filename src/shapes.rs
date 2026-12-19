@@ -1,71 +1,71 @@
 //! Constant values for the shapes provided by this library.
 
-use crate::definitions::{UInt, Vec3, soft_float};
+use crate::definitions::{Float, UInt, soft_float};
 
 pub mod square {
-    use super::{UInt, Vec3};
+    use super::{Float, UInt};
 
     #[rustfmt::skip]
-         pub const INITIAL_POINTS: [Vec3; 4] = [
-             Vec3::new( 1.0, 0.0,  1.0),
-             Vec3::new( 1.0, 0.0, -1.0),
-             Vec3::new(-1.0, 0.0, -1.0),
-             Vec3::new(-1.0, 0.0,  1.0),
+         pub const INITIAL_POINTS: [[Float; 3]; 4] = [
+             [ 1.0, 0.0,  1.0],
+             [ 1.0, 0.0, -1.0],
+             [-1.0, 0.0, -1.0],
+             [-1.0, 0.0,  1.0],
          ];
 
     pub const TRIANGLES: [[UInt; 3]; 2] = [[0, 1, 2], [0, 2, 3]];
 }
 
 pub mod triangle {
-    use super::{UInt, Vec3, soft_float};
-    pub static INITIAL_POINTS: [Vec3; 3] = [
-        Vec3::new(-soft_float(3.0).sqrt().div(soft_float(2.0)).0, 0.0, -0.5),
-        Vec3::new(soft_float(3.0).sqrt().div(soft_float(2.0)).0, 0.0, -0.5),
-        Vec3::new(0.0, 0.0, 1.0),
+    use super::{Float, UInt, soft_float};
+    pub static INITIAL_POINTS: [[Float; 3]; 3] = [
+        [-soft_float(3.0).sqrt().div(soft_float(2.0)).0, 0.0, -0.5],
+        [soft_float(3.0).sqrt().div(soft_float(2.0)).0, 0.0, -0.5],
+        [0.0, 0.0, 1.0],
     ];
 
     pub const TRIANGLES: [[UInt; 3]; 1] = [[2, 1, 0]];
 }
 
 pub mod tetrahedron {
-    use super::{UInt, Vec3, soft_float};
+    use super::{Float, UInt, soft_float};
 
     pub const TRIANGLES: [[UInt; 3]; 4] = [[0, 1, 2], [0, 3, 1], [1, 3, 2], [0, 2, 3]];
 
-    pub const INITIAL_POINTS: [Vec3; 4] = [
-        Vec3::new(
+    pub const INITIAL_POINTS: [[Float; 3]; 4] = [
+        [
             soft_float(8.0).sqrt().div(soft_float(3.0)).0,
             soft_float(-1.0).div(soft_float(3.0)).0,
             0.0,
-        ),
-        Vec3::new(
+        ],
+        [
             -soft_float(2.0).sqrt().div(soft_float(3.0)).0,
             soft_float(-1.0).div(soft_float(3.0)).0,
             soft_float(2.0).div(soft_float(3.0)).sqrt().0,
-        ),
-        Vec3::new(
+        ],
+        [
             -soft_float(2.0).sqrt().div(soft_float(3.0)).0,
             soft_float(-1.0).div(soft_float(3.0)).0,
             soft_float(2.0).div(soft_float(3.0)).sqrt().neg().0,
-        ),
-        Vec3::new(0.0, 1.0, 0.0),
+        ],
+        [0.0, 1.0, 0.0],
     ];
 }
 
 pub mod cube {
-    use super::{UInt, Vec3};
+    use super::{Float, UInt};
 
     #[rustfmt::skip]
-    pub static INITIAL_POINTS: [Vec3; 8] = {
+    pub static INITIAL_POINTS: [[Float; 3]; 8] = {
         [
-            Vec3::new(-1.0, -1.0, -1.0),
-            Vec3::new( 1.0, -1.0, -1.0),
-            Vec3::new(-1.0,  1.0, -1.0),
-            Vec3::new( 1.0,  1.0, -1.0),
-            Vec3::new(-1.0, -1.0,  1.0),
-            Vec3::new( 1.0, -1.0,  1.0),
-            Vec3::new(-1.0,  1.0,  1.0),
-            Vec3::new( 1.0,  1.0,  1.0),
+            [-1.0, -1.0, -1.0],
+            [ 1.0, -1.0, -1.0],
+            [-1.0,  1.0, -1.0],
+            [ 1.0,  1.0, -1.0],
+            [-1.0, -1.0,  1.0],
+            [ 1.0, -1.0,  1.0],
+            [-1.0,  1.0,  1.0],
+            [ 1.0,  1.0,  1.0],
         ]
     };
 
@@ -95,21 +95,21 @@ pub mod cube {
 /// that this can be subdivided into a sphere using, for example, the
 /// normalized lerp interpolator.
 pub mod normalized_cube {
-    use super::{Vec3, soft_float};
+    use super::{Float, soft_float};
 
     #[rustfmt::skip]
-    pub static INITIAL_POINTS: [Vec3; 8] = {
+    pub static INITIAL_POINTS: [[Float; 3]; 8] = {
         let val = soft_float(1.0).div(soft_float(3.0).sqrt()).0;
         [
-            Vec3::new(-val, -val, -val),
-            Vec3::new( val, -val, -val),
-            Vec3::new(-val,  val, -val),
-            Vec3::new( val,  val, -val),
+            [-val, -val, -val],
+            [ val, -val, -val],
+            [-val,  val, -val],
+            [ val,  val, -val],
 
-            Vec3::new(-val, -val,  val),
-            Vec3::new( val, -val,  val),
-            Vec3::new(-val,  val,  val),
-            Vec3::new( val,  val,  val),
+            [-val, -val,  val],
+            [ val, -val,  val],
+            [-val,  val,  val],
+            [ val,  val,  val],
         ]
     };
 
@@ -117,9 +117,9 @@ pub mod normalized_cube {
 }
 
 pub mod icosahedron {
-    use super::{UInt, Vec3, soft_float};
+    use super::{Float, UInt, soft_float};
 
-    pub const INITIAL_POINTS: [Vec3; 12] = {
+    pub const INITIAL_POINTS: [[Float; 3]; 12] = {
         let one = soft_float(1.0);
         let two = soft_float(2.0);
         let five = soft_float(5.0);
@@ -133,21 +133,21 @@ pub mod icosahedron {
 
         [
             // North Pole
-            Vec3::Y,
+            [0.0, 1.0, 0.0],
             // Top Ring
-            Vec3::new(val_0, val_1, 0.0),
-            Vec3::new(val_2, val_1, val_4),
-            Vec3::new(-val_3, val_1, val_5),
-            Vec3::new(-val_3, val_1, -val_5),
-            Vec3::new(val_2, val_1, -val_4),
+            [val_0, val_1, 0.0],
+            [val_2, val_1, val_4],
+            [-val_3, val_1, val_5],
+            [-val_3, val_1, -val_5],
+            [val_2, val_1, -val_4],
             // Bottom Ring
-            Vec3::new(val_3, -val_1, -val_5),
-            Vec3::new(val_3, -val_1, val_5),
-            Vec3::new(-val_2, -val_1, val_4),
-            Vec3::new(-val_0, -val_1, 0.0),
-            Vec3::new(-val_2, -val_1, -val_4),
+            [val_3, -val_1, -val_5],
+            [val_3, -val_1, val_5],
+            [-val_2, -val_1, val_4],
+            [-val_0, -val_1, 0.0],
+            [-val_2, -val_1, -val_4],
             // South Pole
-            Vec3::NEG_Y,
+            [0.0, -1.0, 0.0],
         ]
     };
 
@@ -194,7 +194,9 @@ mod test {
         ];
 
         for point in all_source_points.iter().flat_map(|x| x.iter()) {
-            assert!(point.is_finite());
+            assert!(point[0].is_finite());
+            assert!(point[1].is_finite());
+            assert!(point[2].is_finite());
         }
     }
 
@@ -217,6 +219,10 @@ mod test {
         for (pts, tris) in shapes {
             for &tri in tris {
                 let [a, b, c] = tri.map(|v| pts[v as usize]);
+
+                let a = glam::Vec3::from(a);
+                let b = glam::Vec3::from(b);
+                let c = glam::Vec3::from(c);
 
                 let normal = (b - a).cross(c - a);
 
