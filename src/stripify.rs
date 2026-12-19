@@ -128,7 +128,7 @@ pub fn edges_to_linestrip(edges: &[(UInt, UInt)], num_vertices: usize) -> Vec<UI
             match next {
                 Some(x) => idx = x,
                 None => {
-                    assert_eq!(idx, first_idx);
+                    debug_assert_eq!(idx, first_idx);
 
                     break;
                 }

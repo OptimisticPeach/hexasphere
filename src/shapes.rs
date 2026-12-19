@@ -1,8 +1,7 @@
+//! Constant values for the shapes provided by this library.
+
 use crate::definitions::{UInt, Vec3, soft_float};
 
-///
-/// Constant values for the shapes provided by this library.
-///
 pub mod square {
     use super::{UInt, Vec3};
 
@@ -15,9 +14,8 @@ pub mod square {
          ];
 
     pub const TRIANGLES: [[UInt; 3]; 2] = [[0, 1, 2], [0, 2, 3]];
-
-    pub const EDGES: usize = 5;
 }
+
 pub mod triangle {
     use super::{UInt, Vec3, soft_float};
     pub static INITIAL_POINTS: [Vec3; 3] = [
@@ -26,15 +24,13 @@ pub mod triangle {
         Vec3::new(0.0, 0.0, 1.0),
     ];
 
-    pub const TRIANGLE: [UInt; 3] = [2, 1, 0];
-
-    pub const EDGES: usize = 3;
+    pub const TRIANGLES: [[UInt; 3]; 1] = [[2, 1, 0]];
 }
-pub mod tetrasphere {
+
+pub mod tetrahedron {
     use super::{UInt, Vec3, soft_float};
 
     pub const TRIANGLES: [[UInt; 3]; 4] = [[0, 1, 2], [0, 3, 1], [1, 3, 2], [0, 2, 3]];
-    pub const EDGES: usize = 6;
 
     pub const INITIAL_POINTS: [Vec3; 4] = [
         Vec3::new(
@@ -57,23 +53,21 @@ pub mod tetrasphere {
 }
 
 pub mod cube {
-    use super::{UInt, Vec3, soft_float};
+    use super::{UInt, Vec3};
 
     #[rustfmt::skip]
-         pub static INITIAL_POINTS: [Vec3; 8] = {
-             let val = soft_float(1.0).div(soft_float(3.0).sqrt()).0;
-             [
-                 Vec3::new(-val, -val, -val),
-                 Vec3::new( val, -val, -val),
-                 Vec3::new(-val,  val, -val),
-                 Vec3::new( val,  val, -val),
-
-                 Vec3::new(-val, -val,  val),
-                 Vec3::new( val, -val,  val),
-                 Vec3::new(-val,  val,  val),
-                 Vec3::new( val,  val,  val),
-             ]
-         };
+    pub static INITIAL_POINTS: [Vec3; 8] = {
+        [
+            Vec3::new(-1.0, -1.0, -1.0),
+            Vec3::new( 1.0, -1.0, -1.0),
+            Vec3::new(-1.0,  1.0, -1.0),
+            Vec3::new( 1.0,  1.0, -1.0),
+            Vec3::new(-1.0, -1.0,  1.0),
+            Vec3::new( 1.0, -1.0,  1.0),
+            Vec3::new(-1.0,  1.0,  1.0),
+            Vec3::new( 1.0,  1.0,  1.0),
+        ]
+    };
 
     pub const TRIANGLES: &[[UInt; 3]; 12] = &[
         // Back
@@ -95,11 +89,34 @@ pub mod cube {
         [5, 6, 4],
         [5, 7, 6],
     ];
-
-    pub const EDGES: usize = 18;
 }
 
-pub mod icosphere {
+/// Same as `cube`, but the points are unit distance from the origin so
+/// that this can be subdivided into a sphere using, for example, the
+/// normalized lerp interpolator.
+pub mod normalized_cube {
+    use super::{Vec3, soft_float};
+
+    #[rustfmt::skip]
+    pub static INITIAL_POINTS: [Vec3; 8] = {
+        let val = soft_float(1.0).div(soft_float(3.0).sqrt()).0;
+        [
+            Vec3::new(-val, -val, -val),
+            Vec3::new( val, -val, -val),
+            Vec3::new(-val,  val, -val),
+            Vec3::new( val,  val, -val),
+
+            Vec3::new(-val, -val,  val),
+            Vec3::new( val, -val,  val),
+            Vec3::new(-val,  val,  val),
+            Vec3::new( val,  val,  val),
+        ]
+    };
+
+    pub use super::cube::TRIANGLES;
+}
+
+pub mod icosahedron {
     use super::{UInt, Vec3};
 
     pub const INITIAL_POINTS: [Vec3; 12] = [
@@ -197,14 +214,43 @@ mod test {
     fn assert_normal_numbers() {
         let all_source_points = [
             &super::cube::INITIAL_POINTS[..],
-            &super::icosphere::INITIAL_POINTS[..],
+            &super::icosahedron::INITIAL_POINTS[..],
             &super::square::INITIAL_POINTS[..],
-            &super::tetrasphere::INITIAL_POINTS[..],
+            &super::tetrahedron::INITIAL_POINTS[..],
             &super::triangle::INITIAL_POINTS[..],
         ];
 
         for point in all_source_points.iter().flat_map(|x| x.iter()) {
             assert!(point.is_finite());
+        }
+    }
+
+    #[test]
+    fn assert_winding_consistent() {
+        use super::{cube, icosahedron, tetrahedron};
+
+        let shapes = [
+            (&cube::INITIAL_POINTS[..], &cube::TRIANGLES[..]),
+            (
+                &icosahedron::INITIAL_POINTS[..],
+                &icosahedron::TRIANGLES[..],
+            ),
+            (
+                &tetrahedron::INITIAL_POINTS[..],
+                &tetrahedron::TRIANGLES[..],
+            ),
+        ];
+
+        for (pts, tris) in shapes {
+            for &tri in tris {
+                let [a, b, c] = tri.map(|v| pts[v as usize]);
+
+                let normal = (b - a).cross(c - a);
+
+                let midpoint = a + b + c;
+
+                assert_eq!(1.0, normal.dot(midpoint).signum());
+            }
         }
     }
 }

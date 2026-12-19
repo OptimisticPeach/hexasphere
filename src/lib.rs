@@ -237,12 +237,12 @@ pub fn generate_triangled_indirect(
     interpolation_params: barycentric_generators::BaryGen,
 ) -> Vec<[UInt; 3]> {
     const NEIGHBOURING_DELTAS: [BaryIndex; 6] = [
-        BaryIndex::new(-1, 1),
-        BaryIndex::new(0, 1),
-        BaryIndex::new(1, 0),
-        BaryIndex::new(1, -1),
-        BaryIndex::new(0, -1),
         BaryIndex::new(-1, 0),
+        BaryIndex::new(0, -1),
+        BaryIndex::new(1, -1),
+        BaryIndex::new(1, 0),
+        BaryIndex::new(0, 1),
+        BaryIndex::new(-1, 1),
     ];
 
     let mut seen_edges = Map::<SeenEdge, UInt>::default();
@@ -373,7 +373,7 @@ pub fn generate_triangled_indirect(
             let mut make_query = |idx: BaryIndex| {
                 let relation = interpolation_params.index_relation(idx);
 
-                assert!(matches!(
+                debug_assert!(matches!(
                     relation.mode,
                     barycentric_generators::RelationMode::Vertex
                         | barycentric_generators::RelationMode::BeyondEdge
@@ -495,12 +495,12 @@ pub fn generate_striped_indirect(
     interpolation_params: barycentric_generators::BaryGen,
 ) -> Vec<UInt> {
     const NEIGHBOURING_DELTAS: [BaryIndex; 6] = [
-        BaryIndex::new(-1, 1),
-        BaryIndex::new(0, 1),
-        BaryIndex::new(1, 0),
-        BaryIndex::new(1, -1),
-        BaryIndex::new(0, -1),
         BaryIndex::new(-1, 0),
+        BaryIndex::new(0, -1),
+        BaryIndex::new(1, -1),
+        BaryIndex::new(1, 0),
+        BaryIndex::new(0, 1),
+        BaryIndex::new(-1, 1),
     ];
 
     let mut seen_edges = Map::<SeenEdge, UInt>::default();
@@ -624,7 +624,7 @@ pub fn generate_striped_indirect(
             let mut make_query = |idx: BaryIndex| {
                 let relation = interpolation_params.index_relation(idx);
 
-                assert!(matches!(
+                debug_assert!(matches!(
                     relation.mode,
                     barycentric_generators::RelationMode::Vertex
                         | barycentric_generators::RelationMode::BeyondEdge
@@ -693,4 +693,126 @@ pub fn generate_striped_points<I: interpolation::Interpolator<T>, T: Clone>(
     let tris = generate_striped_indirect(&mut interp, triangles, interpolation_params);
 
     (result, tris)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::shapes::*;
+
+    use crate::Float;
+
+    #[test]
+    fn do_not_crash() {
+        let shapes = [
+            (&cube::INITIAL_POINTS[..], &cube::TRIANGLES[..]),
+            (
+                &icosahedron::INITIAL_POINTS[..],
+                &icosahedron::TRIANGLES[..],
+            ),
+            (
+                &tetrahedron::INITIAL_POINTS[..],
+                &tetrahedron::TRIANGLES[..],
+            ),
+            (&triangle::INITIAL_POINTS[..], &triangle::TRIANGLES[..]),
+            (&square::INITIAL_POINTS[..], &square::TRIANGLES[..]),
+        ];
+
+        let sizes = [(0, 1), (1, 0), (2, 3), (2, 4), (1, 7), (6, 3)];
+
+        for (pts, tris) in shapes {
+            for (n, m) in sizes {
+                let params = crate::barycentric_generators::BaryGen::new(n, m).unwrap();
+                crate::generate_subdivided_points::<crate::interpolation::LinearInterpolator<_>, _>(
+                    pts, tris, params,
+                );
+                crate::generate_triangled_points::<crate::interpolation::LinearInterpolator<_>, _>(
+                    pts, tris, params,
+                );
+                crate::generate_striped_points::<crate::interpolation::LinearInterpolator<_>, _>(
+                    pts, tris, params,
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn normals_sensible() {
+        let shapes = [
+            (&cube::INITIAL_POINTS[..], &cube::TRIANGLES[..]),
+            (
+                &icosahedron::INITIAL_POINTS[..],
+                &icosahedron::TRIANGLES[..],
+            ),
+            (
+                &tetrahedron::INITIAL_POINTS[..],
+                &tetrahedron::TRIANGLES[..],
+            ),
+        ];
+
+        let sizes = [(0, 1), (1, 0), (2, 3), (2, 4), (1, 7), (6, 3)];
+
+        for (pts, tris) in shapes {
+            for (n, m) in sizes {
+                let params = crate::barycentric_generators::BaryGen::new(n, m).unwrap();
+                let (pts, tris) = crate::generate_triangled_points::<
+                    crate::interpolation::LinearInterpolator<_>,
+                    _,
+                >(pts, tris, params);
+
+                for tri in tris {
+                    let [a, b, c] = tri.map(|v| pts[v as usize]);
+
+                    let normal = (b - a).cross(c - a);
+
+                    let midpoint = a + b + c;
+
+                    assert_eq!(1.0, normal.dot(midpoint).signum());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn norm_1_preserved() {
+        let shapes = [
+            (
+                &icosahedron::INITIAL_POINTS[..],
+                &icosahedron::TRIANGLES[..],
+            ),
+            (
+                &tetrahedron::INITIAL_POINTS[..],
+                &tetrahedron::TRIANGLES[..],
+            ),
+            (
+                &normalized_cube::INITIAL_POINTS[..],
+                &normalized_cube::TRIANGLES[..],
+            ),
+        ];
+
+        let sizes = [(0, 1), (1, 0), (2, 3), (2, 4), (1, 7), (6, 3)];
+
+        for (pts, tris) in shapes {
+            for (n, m) in sizes {
+                let params = crate::barycentric_generators::BaryGen::new(n, m).unwrap();
+
+                let new_pts = crate::generate_subdivided_points::<
+                    crate::interpolation::NormedInterpolator,
+                    _,
+                >(pts, tris, params);
+
+                for pt in &new_pts {
+                    assert!((pt.length() - 1.0).abs() < 10.0 * Float::EPSILON);
+                }
+
+                let new_pts = crate::generate_subdivided_points::<
+                    crate::interpolation::SphericalInterpolator,
+                    _,
+                >(pts, tris, params);
+
+                for pt in &new_pts {
+                    assert!((pt.length() - 1.0).abs() < 10.0 * Float::EPSILON);
+                }
+            }
+        }
+    }
 }
