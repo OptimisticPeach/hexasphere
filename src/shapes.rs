@@ -117,66 +117,39 @@ pub mod normalized_cube {
 }
 
 pub mod icosahedron {
-    use super::{UInt, Vec3};
+    use super::{UInt, Vec3, soft_float};
 
-    pub const INITIAL_POINTS: [Vec3; 12] = [
-        // North Pole
-        Vec3::Y,
-        // Top Ring
-        Vec3::new(
-            0.89442719099991585541,
-            0.44721359549995792770,
-            0.00000000000000000000,
-        ),
-        Vec3::new(
-            0.27639320225002106390,
-            0.44721359549995792770,
-            0.85065080835203987775,
-        ),
-        Vec3::new(
-            -0.72360679774997882507,
-            0.44721359549995792770,
-            0.52573111211913370333,
-        ),
-        Vec3::new(
-            -0.72360679774997904712,
-            0.44721359549995792770,
-            -0.52573111211913348129,
-        ),
-        Vec3::new(
-            0.27639320225002084186,
-            0.44721359549995792770,
-            -0.85065080835203998877,
-        ),
-        // Bottom Ring
-        Vec3::new(
-            0.72360679774997871405,
-            -0.44721359549995792770,
-            -0.52573111211913392538,
-        ),
-        Vec3::new(
-            0.72360679774997904712,
-            -0.44721359549995792770,
-            0.52573111211913337026,
-        ),
-        Vec3::new(
-            -0.27639320225002073084,
-            -0.44721359549995792770,
-            0.85065080835203998877,
-        ),
-        Vec3::new(
-            -0.89442719099991585541,
-            -0.44721359549995792770,
-            0.00000000000000000000,
-        ),
-        Vec3::new(
-            -0.27639320225002139697,
-            -0.44721359549995792770,
-            -0.85065080835203976672,
-        ),
-        // South Pole
-        Vec3::NEG_Y,
-    ];
+    pub const INITIAL_POINTS: [Vec3; 12] = {
+        let one = soft_float(1.0);
+        let two = soft_float(2.0);
+        let five = soft_float(5.0);
+
+        let val_0 = two.div(five.sqrt()).0;
+        let val_1 = one.div(five.sqrt()).0;
+        let val_2 = two.div(five.add(five.sqrt())).0;
+        let val_3 = one.div(two).add(one.div(two.mul(five.sqrt()))).0;
+        let val_4 = two.div(five.sub(five.sqrt())).sqrt().0;
+        let val_5 = two.div(five.add(five.sqrt())).sqrt().0;
+
+        [
+            // North Pole
+            Vec3::Y,
+            // Top Ring
+            Vec3::new(val_0, val_1, 0.0),
+            Vec3::new(val_2, val_1, val_4),
+            Vec3::new(-val_3, val_1, val_5),
+            Vec3::new(-val_3, val_1, -val_5),
+            Vec3::new(val_2, val_1, -val_4),
+            // Bottom Ring
+            Vec3::new(val_3, -val_1, -val_5),
+            Vec3::new(val_3, -val_1, val_5),
+            Vec3::new(-val_2, -val_1, val_4),
+            Vec3::new(-val_0, -val_1, 0.0),
+            Vec3::new(-val_2, -val_1, -val_4),
+            // South Pole
+            Vec3::NEG_Y,
+        ]
+    };
 
     pub const TRIANGLES: [[UInt; 3]; 20] = [
         // Top
