@@ -1,4 +1,3 @@
-//!
 //! Library for subdividing shapes made of triangles.
 //!
 //! This library defines [`Subdivided<T, S>`](Subdivided). This struct
@@ -57,16 +56,17 @@ compile_error!("`libm` feature is required to be enabled in no-std environment")
 #[macro_use]
 extern crate alloc;
 
-use crate::{
-    barycentric_generators::BaryIndex,
-    definitions::{DUInt, pack_ivec2, unpack_ivec2},
-};
-
 pub mod barycentric_generators;
 mod definitions;
 pub mod interpolation;
 pub mod shapes;
 mod stripify;
+
+use crate::{
+    barycentric_generators::BaryIndex,
+    definitions::{DUInt, pack_ivec2, unpack_ivec2},
+    interpolation::IndirectInterpolator,
+};
 
 pub use definitions::{Float, Int, Map, Set, UInt, Vec};
 
@@ -159,11 +159,12 @@ fn normalize_index(
     }
 }
 
-pub fn generate_subdivided_points<I: interpolation::Interpolator<T>, T: Clone>(
-    values: &[T],
+pub fn generate_subdivided_indirect(
+    interp: &mut impl IndirectInterpolator,
     triangles: &[[UInt; 3]],
+    initial_vertices: usize,
     interpolation_params: barycentric_generators::BaryGen,
-) -> Vec<T> {
+) {
     let mut seen_edges = Set::<SeenEdge>::default();
 
     let mut interior_coords = Vec::new();
@@ -191,17 +192,15 @@ pub fn generate_subdivided_points<I: interpolation::Interpolator<T>, T: Clone>(
         }
     }
 
-    let mut points = values.to_vec();
+    for i in 0..initial_vertices as UInt {
+        interp.emit_vertex(i);
+    }
 
     for &tri @ [i0, i1, i2] in triangles {
-        let interpolator = I::new(
-            values[i0 as usize].clone(),
-            values[i1 as usize].clone(),
-            values[i2 as usize].clone(),
-        );
+        interp.init_source(i0, i1, i2);
 
         for &coords in &interior_coords {
-            points.push(interpolator.interpolate(coords));
+            interp.interpolate(coords);
         }
 
         for &(normalized_idx, coords, related) in &edge_data {
@@ -213,18 +212,30 @@ pub fn generate_subdivided_points<I: interpolation::Interpolator<T>, T: Clone>(
                 seen_edges.insert(entry.transpose(interpolation_params));
             }
 
-            points.push(interpolator.interpolate(coords));
+            interp.interpolate(coords);
         }
     }
-
-    points
 }
 
-pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
+pub fn generate_subdivided_points<I: interpolation::Interpolator<T>, T: Clone>(
     values: &[T],
     triangles: &[[UInt; 3]],
     interpolation_params: barycentric_generators::BaryGen,
-) -> (Vec<T>, Vec<[UInt; 3]>) {
+) -> Vec<T> {
+    let mut result = Vec::new();
+
+    let mut interp = interpolation::ProxyInterpolator::<T, I>::new(values, &mut result);
+
+    generate_subdivided_indirect(&mut interp, triangles, values.len(), interpolation_params);
+
+    result
+}
+
+pub fn generate_triangled_indirect(
+    interp: &mut impl IndirectInterpolator,
+    triangles: &[[UInt; 3]],
+    interpolation_params: barycentric_generators::BaryGen,
+) -> Vec<[UInt; 3]> {
     const NEIGHBOURING_DELTAS: [BaryIndex; 6] = [
         BaryIndex::new(-1, 1),
         BaryIndex::new(0, 1),
@@ -276,8 +287,6 @@ pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
         }
     }
 
-    let mut points = Vec::new();
-
     // Map from "bary index" into point index in buffer
     let mut indices_map = Map::<DUInt, UInt>::default();
 
@@ -286,16 +295,12 @@ pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
     for &tri @ [i0, i1, i2] in triangles {
         indices_map.clear();
 
-        let interpolator = I::new(
-            values[i0 as usize].clone(),
-            values[i1 as usize].clone(),
-            values[i2 as usize].clone(),
-        );
+        interp.init_source(i0, i1, i2);
 
         for &(coords, idx) in &interior_coords_indices {
-            let point_idx = points.len() as UInt;
+            let point_idx = interp.len() as UInt;
 
-            points.push(interpolator.interpolate(coords));
+            interp.interpolate(coords);
 
             indices_map.insert(idx, point_idx);
         }
@@ -308,11 +313,11 @@ pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
                 continue;
             }
 
-            let point_idx = points.len() as UInt;
+            let point_idx = interp.len() as UInt;
 
             seen_edges.insert(entry.transpose(interpolation_params), point_idx);
 
-            points.push(interpolator.interpolate(coords));
+            interp.interpolate(coords);
 
             indices_map.insert(orig_idx, point_idx);
         }
@@ -321,27 +326,27 @@ pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
         if let Some(&idx) = seen_vertices.get(&i0) {
             i0_index = idx;
         } else {
-            i0_index = points.len() as UInt;
+            i0_index = interp.len() as UInt;
             seen_vertices.insert(i0, i0_index);
-            points.push(values[i0 as usize].clone());
+            interp.emit_vertex(i0);
         }
 
         let i1_index;
         if let Some(&idx) = seen_vertices.get(&i1) {
             i1_index = idx;
         } else {
-            i1_index = points.len() as UInt;
+            i1_index = interp.len() as UInt;
             seen_vertices.insert(i1, i1_index);
-            points.push(values[i1 as usize].clone());
+            interp.emit_vertex(i1);
         }
 
         let i2_index;
         if let Some(&idx) = seen_vertices.get(&i2) {
             i2_index = idx;
         } else {
-            i2_index = points.len() as UInt;
+            i2_index = interp.len() as UInt;
             seen_vertices.insert(i2, i2_index);
-            points.push(values[i2 as usize].clone());
+            interp.emit_vertex(i2);
         }
 
         let (bary_index_0, bary_index_1, bary_index_2) = interpolation_params.all_vertex_indices();
@@ -467,19 +472,49 @@ pub fn generate_indexed_points<I: interpolation::Interpolator<T>, T: Clone>(
         }
     }
 
-    (points, result_triangles)
+    result_triangles
 }
 
-pub fn generate_indexed_strips<I: interpolation::Interpolator<T>, T: Clone>(
+pub fn generate_triangled_points<I: interpolation::Interpolator<T>, T: Clone>(
+    values: &[T],
+    triangles: &[[UInt; 3]],
+    interpolation_params: barycentric_generators::BaryGen,
+) -> (Vec<T>, Vec<[UInt; 3]>) {
+    let mut result = Vec::new();
+
+    let mut interp = interpolation::ProxyInterpolator::<T, I>::new(values, &mut result);
+
+    let tris = generate_triangled_indirect(&mut interp, triangles, interpolation_params);
+
+    (result, tris)
+}
+
+pub fn generate_striped_indirect(
+    interp: &mut impl IndirectInterpolator,
+    triangles: &[[UInt; 3]],
+    initial_vertices: usize,
+    interpolation_params: barycentric_generators::BaryGen,
+) -> Vec<UInt> {
+    let tris = generate_triangled_indirect(interp, triangles, interpolation_params);
+
+    let tris = tris.as_flattened();
+
+    let lines = stripify::mesh_to_linestrip(&tris, initial_vertices);
+
+    lines
+}
+
+pub fn generate_striped_points<I: interpolation::Interpolator<T>, T: Clone>(
     values: &[T],
     triangles: &[[UInt; 3]],
     interpolation_params: barycentric_generators::BaryGen,
 ) -> (Vec<T>, Vec<UInt>) {
-    let (vals, tris) = generate_indexed_points::<I, T>(values, triangles, interpolation_params);
+    let mut result = Vec::new();
 
-    let tris = tris.as_flattened();
+    let mut interp = interpolation::ProxyInterpolator::<T, I>::new(values, &mut result);
 
-    let lines = stripify::mesh_to_linestrip(&tris, vals.len());
+    let tris =
+        generate_striped_indirect(&mut interp, triangles, values.len(), interpolation_params);
 
-    (vals, lines)
+    (result, tris)
 }
