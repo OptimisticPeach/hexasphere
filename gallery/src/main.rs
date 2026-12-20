@@ -12,7 +12,7 @@ type Linear = hexasphere::interpolation::ArrayInterpolator<3>;
 type Spherical = hexasphere::interpolation::SphericalInterpolator;
 
 fn main() -> Result {
-    let path = format!("{}/gallery.md", env!("CARGO_MANIFEST_DIR"));
+    let path = format!("{}/../gallery.md", env!("CARGO_MANIFEST_DIR"));
     let file = File::create(path)?;
 
     let mut writer = BufWriter::new(file);

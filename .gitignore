@@ -1,4 +1,5 @@
 /target
+/gallery/target
 Cargo.lock
 /.idea
 /.code
