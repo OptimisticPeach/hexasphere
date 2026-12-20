@@ -183,6 +183,8 @@ pub mod icosahedron {
 
 #[cfg(test)]
 mod test {
+    use crate::definitions::Vec3;
+
     #[test]
     fn assert_normal_numbers() {
         let all_source_points = [
@@ -220,9 +222,9 @@ mod test {
             for &tri in tris {
                 let [a, b, c] = tri.map(|v| pts[v as usize]);
 
-                let a = glam::Vec3::from(a);
-                let b = glam::Vec3::from(b);
-                let c = glam::Vec3::from(c);
+                let a = Vec3::from(a);
+                let b = Vec3::from(b);
+                let c = Vec3::from(c);
 
                 let normal = (b - a).cross(c - a);
 

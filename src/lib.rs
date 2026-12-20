@@ -63,7 +63,8 @@
 //! Suppose you had an extra number associated with your mesh and wanted to
 //! also interpolate that. Then you can use the [`IndirectInterpolator`]
 //! trait to set that up:
-//! ```rust
+#![cfg_attr(not(feature = "v64"), doc = "```rust")]
+#![cfg_attr(feature = "v64", doc = "```rust,ignore")]
 //! use hexasphere::interpolation::{
 //!     FloatInterpolator, SphericalInterpolator, IndirectInterpolator, Interpolator
 //! };
