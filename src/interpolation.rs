@@ -32,7 +32,7 @@ pub trait IndirectInterpolator {
     fn emit_vertex(&mut self, vtx: UInt);
 
     /// What index do I use to refer to the next datapoint?
-    fn len(&self) -> usize;
+    fn point_index(&self) -> usize;
 }
 
 pub(crate) struct ProxyInterpolator<'a, 'b, T: Clone, I: Interpolator<T>> {
@@ -73,7 +73,7 @@ impl<'a, 'b, T: Clone, I: Interpolator<T>> IndirectInterpolator
         self.result.push(self.items[vtx as usize].clone());
     }
 
-    fn len(&self) -> usize {
+    fn point_index(&self) -> usize {
         self.result.len()
     }
 }

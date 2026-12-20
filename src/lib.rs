@@ -417,7 +417,7 @@ pub fn generate_triangled_indirect(
         interp.init_source(i0, i1, i2);
 
         for &(coords, idx) in &interior_coords_indices {
-            let point_idx = interp.len() as UInt;
+            let point_idx = interp.point_index() as UInt;
 
             interp.interpolate(coords);
 
@@ -432,7 +432,7 @@ pub fn generate_triangled_indirect(
                 continue;
             }
 
-            let point_idx = interp.len() as UInt;
+            let point_idx = interp.point_index() as UInt;
 
             seen_edges.insert(entry.transpose(interpolation_params), point_idx);
 
@@ -445,7 +445,7 @@ pub fn generate_triangled_indirect(
         if let Some(&idx) = seen_vertices.get(&i0) {
             i0_index = idx;
         } else {
-            i0_index = interp.len() as UInt;
+            i0_index = interp.point_index() as UInt;
             seen_vertices.insert(i0, i0_index);
             interp.emit_vertex(i0);
         }
@@ -454,7 +454,7 @@ pub fn generate_triangled_indirect(
         if let Some(&idx) = seen_vertices.get(&i1) {
             i1_index = idx;
         } else {
-            i1_index = interp.len() as UInt;
+            i1_index = interp.point_index() as UInt;
             seen_vertices.insert(i1, i1_index);
             interp.emit_vertex(i1);
         }
@@ -463,7 +463,7 @@ pub fn generate_triangled_indirect(
         if let Some(&idx) = seen_vertices.get(&i2) {
             i2_index = idx;
         } else {
-            i2_index = interp.len() as UInt;
+            i2_index = interp.point_index() as UInt;
             seen_vertices.insert(i2, i2_index);
             interp.emit_vertex(i2);
         }
@@ -474,7 +474,7 @@ pub fn generate_triangled_indirect(
         indices_map.insert(pack_ivec2(bary_index_1), i1_index);
         indices_map.insert(pack_ivec2(bary_index_2), i2_index);
 
-        let vertex_idxs = [bary_index_0, bary_index_1, bary_index_2].map(|v| pack_ivec2(v));
+        let vertex_idxs = [bary_index_0, bary_index_1, bary_index_2].map(pack_ivec2);
 
         for idx in interior_coords_indices
             .iter()
@@ -676,7 +676,7 @@ pub fn generate_striped_indirect(
         interp.init_source(i0, i1, i2);
 
         for &(coords, idx) in &interior_coords_indices {
-            let point_idx = interp.len() as UInt;
+            let point_idx = interp.point_index() as UInt;
 
             interp.interpolate(coords);
 
@@ -691,7 +691,7 @@ pub fn generate_striped_indirect(
                 continue;
             }
 
-            let point_idx = interp.len() as UInt;
+            let point_idx = interp.point_index() as UInt;
 
             seen_edges.insert(entry.transpose(interpolation_params), point_idx);
 
@@ -704,7 +704,7 @@ pub fn generate_striped_indirect(
         if let Some(&idx) = seen_vertices.get(&i0) {
             i0_index = idx;
         } else {
-            i0_index = interp.len() as UInt;
+            i0_index = interp.point_index() as UInt;
             seen_vertices.insert(i0, i0_index);
             interp.emit_vertex(i0);
         }
@@ -713,7 +713,7 @@ pub fn generate_striped_indirect(
         if let Some(&idx) = seen_vertices.get(&i1) {
             i1_index = idx;
         } else {
-            i1_index = interp.len() as UInt;
+            i1_index = interp.point_index() as UInt;
             seen_vertices.insert(i1, i1_index);
             interp.emit_vertex(i1);
         }
@@ -722,7 +722,7 @@ pub fn generate_striped_indirect(
         if let Some(&idx) = seen_vertices.get(&i2) {
             i2_index = idx;
         } else {
-            i2_index = interp.len() as UInt;
+            i2_index = interp.point_index() as UInt;
             seen_vertices.insert(i2, i2_index);
             interp.emit_vertex(i2);
         }
@@ -733,7 +733,7 @@ pub fn generate_striped_indirect(
         indices_map.insert(pack_ivec2(bary_index_1), i1_index);
         indices_map.insert(pack_ivec2(bary_index_2), i2_index);
 
-        let vertex_idxs = [bary_index_0, bary_index_1, bary_index_2].map(|v| pack_ivec2(v));
+        let vertex_idxs = [bary_index_0, bary_index_1, bary_index_2].map(pack_ivec2);
 
         for idx in interior_coords_indices
             .iter()
@@ -768,13 +768,13 @@ pub fn generate_striped_indirect(
                 )
             };
 
-            for i in 0..6 {
-                match indices_map.get(&pack_ivec2(neighbours[i])) {
+            for neighbour in neighbours {
+                match indices_map.get(&pack_ivec2(neighbour)) {
                     Some(&first) => {
                         result_edges.push((my_place, first));
                         result_edges.push((first, my_place));
                     }
-                    None => pending_edges.push((my_place, make_query(neighbours[i]))),
+                    None => pending_edges.push((my_place, make_query(neighbour))),
                 }
             }
 
@@ -805,7 +805,7 @@ pub fn generate_striped_indirect(
     result_edges.sort_unstable();
     result_edges.dedup();
 
-    stripify::edges_to_linestrip(&result_edges, interp.len())
+    stripify::edges_to_linestrip(&result_edges, interp.point_index())
 }
 
 /// Generates the values associated with every new point in the subdivided shape,

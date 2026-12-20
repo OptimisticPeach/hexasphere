@@ -13,9 +13,7 @@ pub fn mesh_to_linestrip(triangles: &[UInt], num_vertices: usize) -> Vec<UInt> {
     // First, find all the edges.
     let mut edges = Vec::<(UInt, UInt)>::new();
 
-    for tri in triangles.chunks_exact(3) {
-        let &[a, b, c] = tri else { unreachable!() };
-
+    for &[a, b, c] in triangles.as_chunks::<3>().0 {
         edges.extend_from_slice(&[(a, b), (b, a), (b, c), (c, b), (a, c), (c, a)]);
     }
 
@@ -114,7 +112,7 @@ pub fn edges_to_linestrip(edges: &[(UInt, UInt)], num_vertices: usize) -> Vec<UI
         // In the real Hierholzer's algorithm, we'd now find a way to "combine"
         // the new tour into the existing big one. But, that's expensive, and just
         // adding a new edge to the degenerate vertex is cheap.
-        if tour.len() != 0 {
+        if !tour.is_empty() {
             tour.push(num_vertices as UInt);
         }
 
