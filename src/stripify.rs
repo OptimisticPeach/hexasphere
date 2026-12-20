@@ -9,6 +9,7 @@ use crate::definitions::UInt;
 /// Uses the vertex at `num_vertices` as a spacer. I.e. if you have 3 vertices,
 /// then this will use vertex #3 (whereas your mesh is expected to use vertices
 /// 0, 1, and 2).
+#[must_use]
 pub fn mesh_to_linestrip(triangles: &[UInt], num_vertices: usize) -> Vec<UInt> {
     // First, find all the edges.
     let mut edges = Vec::<(UInt, UInt)>::new();
@@ -30,6 +31,7 @@ pub fn mesh_to_linestrip(triangles: &[UInt], num_vertices: usize) -> Vec<UInt> {
 /// Uses the vertex at `num_vertices` as a spacer.
 ///
 /// Requires that `edges` be sorted, deduplicated, and bidirectional.
+#[must_use]
 pub fn edges_to_linestrip(edges: &[(UInt, UInt)], num_vertices: usize) -> Vec<UInt> {
     // Make sure all edges have parity 2, and simultaneously
     // build a list of <beginning, len> so we can "pop" edges off as
@@ -123,13 +125,12 @@ pub fn edges_to_linestrip(edges: &[(UInt, UInt)], num_vertices: usize) -> Vec<UI
 
             let next = pop_any(idx as usize);
 
-            match next {
-                Some(x) => idx = x,
-                None => {
-                    debug_assert_eq!(idx, first_idx);
+            if let Some(x) = next {
+                idx = x;
+            } else {
+                debug_assert_eq!(idx, first_idx);
 
-                    break;
-                }
+                break;
             }
         }
     }

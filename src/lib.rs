@@ -109,7 +109,7 @@
 //!         self.result_extras.push(self.start_extras[vtx as usize]);
 //!     }
 //!
-//!     fn len(&self) -> usize {
+//!     fn point_index(&self) -> usize {
 //!         self.result_positions.len()
 //!     }
 //! }
@@ -194,13 +194,13 @@ struct SeenEdge {
 }
 
 impl SeenEdge {
-    fn new_relative_to(
+    const fn new_relative_to(
         idx: BaryIndex,
         related: barycentric_generators::RelatedVertex,
         [i0, i1, i2]: [UInt; 3],
     ) -> Self {
         match related {
-            barycentric_generators::RelatedVertex::P0 => SeenEdge {
+            barycentric_generators::RelatedVertex::P0 => Self {
                 start: i1,
                 end: i2,
 
@@ -208,14 +208,14 @@ impl SeenEdge {
                 index_y: idx.y,
             },
 
-            barycentric_generators::RelatedVertex::P1 => SeenEdge {
+            barycentric_generators::RelatedVertex::P1 => Self {
                 start: i2,
                 end: i0,
                 index_x: idx.x,
                 index_y: idx.y,
             },
 
-            barycentric_generators::RelatedVertex::P2 => SeenEdge {
+            barycentric_generators::RelatedVertex::P2 => Self {
                 start: i0,
                 end: i1,
                 index_x: idx.x,
@@ -239,7 +239,7 @@ impl SeenEdge {
             index_y: swapped.y,
         }
     }
-    fn transpose_start_end(self) -> Self {
+    const fn transpose_start_end(self) -> Self {
         Self {
             start: self.end,
             end: self.start,
@@ -285,7 +285,7 @@ pub fn generate_subdivided_indirect(
     for (idx, mode, related) in interpolation_params.all_indices_with_relations() {
         match mode {
             barycentric_generators::RelationMode::Mine => {
-                interior_coords.push(interpolation_params.bary_index_to_coord(idx))
+                interior_coords.push(interpolation_params.bary_index_to_coord(idx));
             }
 
             // To be able to reliably find shared edges, we'll remap the indices
@@ -298,7 +298,7 @@ pub fn generate_subdivided_indirect(
                     normalized_idx,
                     interpolation_params.bary_index_to_coord(idx),
                     related.unwrap(),
-                ))
+                ));
             }
             _ => {}
         }
@@ -320,9 +320,8 @@ pub fn generate_subdivided_indirect(
 
             if seen_edges.contains(&entry) {
                 continue;
-            } else {
-                seen_edges.insert(entry.transpose(interpolation_params));
             }
+            seen_edges.insert(entry.transpose(interpolation_params));
 
             interp.interpolate(coords);
         }
@@ -331,6 +330,9 @@ pub fn generate_subdivided_indirect(
 
 /// Generates the values associated with every new point in the subdivided shape,
 /// using `I` as the interpolator for the provided `&[T]` of data.
+///
+/// # Panics
+/// If provided with `(0, 0)` as interpolation settings.
 pub fn generate_subdivided_points<I: interpolation::Interpolator<T>, T: Clone>(
     values: &[T],
     triangles: &[[UInt; 3]],
@@ -347,14 +349,21 @@ pub fn generate_subdivided_points<I: interpolation::Interpolator<T>, T: Clone>(
     result
 }
 
-/// Generates the values associated with every new point in the subdivided shape,
-/// as specified by `interp`, and also emits a list of triangles whose indices
-/// index into the points emitted by `interp`.
+/// Generates values and triangles.
+///
+/// Values are specified by `interp`, and the returned indices use
+/// the indices given by `interp`.
 pub fn generate_triangled_indirect(
     interp: &mut impl IndirectInterpolator,
     triangles: &[[UInt; 3]],
     interpolation_params: barycentric_generators::BaryGen,
 ) -> Vec<[UInt; 3]> {
+    #[derive(Copy, Clone)]
+    enum SeenOrConcrete {
+        Seen(SeenEdge),
+        Concrete(UInt),
+    }
+
     const NEIGHBOURING_DELTAS: [BaryIndex; 6] = [
         BaryIndex::new(-1, 0),
         BaryIndex::new(0, -1),
@@ -368,12 +377,6 @@ pub fn generate_triangled_indirect(
     let mut seen_vertices = Map::<UInt, UInt>::default();
 
     let mut pending_across_edges = Map::<SeenEdge, UInt>::default();
-
-    #[derive(Copy, Clone)]
-    enum SeenOrConcrete {
-        Seen(SeenEdge),
-        Concrete(UInt),
-    }
 
     let mut pending_triangles = Vec::<(UInt, SeenOrConcrete, SeenOrConcrete)>::new();
 
@@ -400,7 +403,7 @@ pub fn generate_triangled_indirect(
                     interpolation_params.bary_index_to_coord(idx),
                     related.unwrap(),
                     pack_ivec2(idx),
-                ))
+                ));
             }
             _ => {}
         }
@@ -539,14 +542,14 @@ pub fn generate_triangled_indirect(
                 }
             }
 
-            use barycentric_generators::RelatedVertex::*;
+            use barycentric_generators::RelatedVertex::{P0, P1, P2};
 
             // If I am needed relative to any of the three edges,
             // add my info into `pending_across_edges`.
             for (&related, &doit) in [P0, P1, P2].iter().zip(to_add.iter()) {
                 if !doit {
                     continue;
-                };
+                }
                 let me_normalized = normalize_index(idx, interpolation_params, related);
                 let query = SeenEdge::new_relative_to(me_normalized, related, tri);
                 pending_across_edges.insert(query.transpose_start_end(), my_place);
@@ -594,9 +597,13 @@ pub fn generate_triangled_indirect(
     result_triangles
 }
 
-/// Generates the values associated with every new point in the subdivided shape,
-/// using `I` as the interpolator for the provided `&[T]` of data, and also emits
+/// Generates values and triangles for the subdivided shape.
+///
+/// Uses `I` as the interpolator for the provided `&[T]` of data, and also emits
 /// a list of triangles whose indices index into the points emitted.
+///
+/// # Panics
+/// If provided with `(0, 0)` as interpolation settings.
 pub fn generate_triangled_points<I: interpolation::Interpolator<T>, T: Clone>(
     values: &[T],
     triangles: &[[UInt; 3]],
@@ -613,9 +620,10 @@ pub fn generate_triangled_points<I: interpolation::Interpolator<T>, T: Clone>(
     (result, tris)
 }
 
-/// Generates the values associated with every new point in the subdivided shape,
-/// as specified by `interp`, and also emits a line strip whose indices
-/// index into the points emitted by `interp`.
+/// Generates values and line strip indices for the subdivided shape.
+///
+/// Values managed by `interp`, with the linestrip indices pointing to the
+/// indices yielded by `interp`.
 pub fn generate_striped_indirect(
     interp: &mut impl IndirectInterpolator,
     triangles: &[[UInt; 3]],
@@ -659,7 +667,7 @@ pub fn generate_striped_indirect(
                     interpolation_params.bary_index_to_coord(idx),
                     related.unwrap(),
                     pack_ivec2(idx),
-                ))
+                ));
             }
             _ => {}
         }
@@ -778,14 +786,14 @@ pub fn generate_striped_indirect(
                 }
             }
 
-            use barycentric_generators::RelatedVertex::*;
+            use barycentric_generators::RelatedVertex::{P0, P1, P2};
 
             // If I am needed relative to any of the three edges,
             // add my info into `pending_across_edges`.
             for (&related, &doit) in [P0, P1, P2].iter().zip(to_add.iter()) {
                 if !doit {
                     continue;
-                };
+                }
                 let me_normalized = normalize_index(idx, interpolation_params, related);
                 let query = SeenEdge::new_relative_to(me_normalized, related, tri);
                 pending_across_edges.insert(query.transpose_start_end(), my_place);
@@ -808,9 +816,13 @@ pub fn generate_striped_indirect(
     stripify::edges_to_linestrip(&result_edges, interp.point_index())
 }
 
-/// Generates the values associated with every new point in the subdivided shape,
-/// using `I` as the interpolator for the provided `&[T]` of data, and also emits
+/// Generates values and linestrip indices.
+///
+/// Uses `I` as the interpolator for the provided `&[T]` of data, and also emits
 /// a line strip whose indices index into the points emitted.
+///
+/// # Panics
+/// If provided with `(0, 0)` as interpolation settings.
 pub fn generate_striped_points<I: interpolation::Interpolator<T>, T: Clone>(
     values: &[T],
     triangles: &[[UInt; 3]],

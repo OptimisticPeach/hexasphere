@@ -51,7 +51,8 @@ pub struct BaryGen {
 
 impl BaryGen {
     /// Returns `None` if you pass in `(0, 0)`.
-    pub fn new(n: usize, m: usize) -> Option<Self> {
+    #[must_use]
+    pub const fn new(n: usize, m: usize) -> Option<Self> {
         if n == 0 && m == 0 {
             return None;
         }
@@ -68,7 +69,7 @@ impl BaryGen {
         Some(me)
     }
 
-    /// Determines if the canonical triangle contains the given BaryIndex.
+    /// Determines if the canonical triangle contains the given `BaryIndex`.
     ///
     /// Returns:
     /// - How it is related in a [`RelationMode`], and
@@ -90,7 +91,7 @@ impl BaryGen {
         let cond_1 = cond_1.cmp(&0);
         let cond_2 = cond_2.cmp(&0);
 
-        use core::cmp::Ordering::*;
+        use core::cmp::Ordering::{Equal, Greater, Less};
 
         match (cond_0, cond_1, cond_2) {
             // Already contained
@@ -160,7 +161,7 @@ impl BaryGen {
     }
 
     /// Follows diagram on [`Self::index_relation`].
-    pub(crate) fn indices_of_opposite_0(self) -> (BaryIndex, BaryIndex, BaryIndex) {
+    pub(crate) const fn indices_of_opposite_0(self) -> (BaryIndex, BaryIndex, BaryIndex) {
         let (_, p1, p2) = self.all_vertex_indices();
 
         let p_opp_0 = BaryIndex {
@@ -172,7 +173,7 @@ impl BaryGen {
     }
 
     /// Follows diagram on [`Self::index_relation`].
-    pub(crate) fn indices_of_opposite_1(self) -> (BaryIndex, BaryIndex, BaryIndex) {
+    pub(crate) const fn indices_of_opposite_1(self) -> (BaryIndex, BaryIndex, BaryIndex) {
         let (p0, _, p2) = self.all_vertex_indices();
 
         let p_opp_1 = BaryIndex {
@@ -184,7 +185,7 @@ impl BaryGen {
     }
 
     /// Follows diagram on [`Self::index_relation`].
-    pub(crate) fn indices_of_opposite_2(self) -> (BaryIndex, BaryIndex, BaryIndex) {
+    pub(crate) const fn indices_of_opposite_2(self) -> (BaryIndex, BaryIndex, BaryIndex) {
         let (p0, p1, _) = self.all_vertex_indices();
 
         let p_opp_2 = BaryIndex {
@@ -242,16 +243,7 @@ impl BaryGen {
                 index,
                 vertex: relation,
             },
-            RelationMode::SharedEdge => IndexRelation {
-                mode,
-                index: affine_integer_transform(
-                    self.all_vertex_indices(),
-                    mapping_coords.unwrap(),
-                    index,
-                ),
-                vertex: relation,
-            },
-            RelationMode::BeyondEdge => IndexRelation {
+            RelationMode::SharedEdge | RelationMode::BeyondEdge => IndexRelation {
                 mode,
                 index: affine_integer_transform(
                     self.all_vertex_indices(),
@@ -294,7 +286,7 @@ impl BaryGen {
     ) -> BaryIndex {
         let existing_coords = self.all_vertex_indices();
 
-        let list_coords = [existing_coords.0, existing_coords.1, existing_coords.2];
+        let list_coords: [_; 3] = existing_coords.into();
 
         let new_coords = (
             list_coords[permutation[0]],

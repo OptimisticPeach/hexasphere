@@ -42,7 +42,7 @@ pub(crate) struct ProxyInterpolator<'a, 'b, T: Clone, I: Interpolator<T>> {
 }
 
 impl<'a, 'b, T: Clone, I: Interpolator<T>> ProxyInterpolator<'a, 'b, T, I> {
-    pub fn new(items: &'a [T], desination: &'b mut Vec<T>) -> Self {
+    pub const fn new(items: &'a [T], desination: &'b mut Vec<T>) -> Self {
         Self {
             interp: None,
             items,
@@ -51,9 +51,7 @@ impl<'a, 'b, T: Clone, I: Interpolator<T>> ProxyInterpolator<'a, 'b, T, I> {
     }
 }
 
-impl<'a, 'b, T: Clone, I: Interpolator<T>> IndirectInterpolator
-    for ProxyInterpolator<'a, 'b, T, I>
-{
+impl<T: Clone, I: Interpolator<T>> IndirectInterpolator for ProxyInterpolator<'_, '_, T, I> {
     fn init_source(&mut self, p0: UInt, p1: UInt, p2: UInt) {
         let interp = I::new(
             self.items[p0 as usize].clone(),
@@ -94,7 +92,7 @@ impl<const N: usize> Interpolator<[Float; N]> for ArrayInterpolator<N> {
         let w2 = 1.0 - coords.0 - coords.1;
 
         for i in 0..N {
-            result[i] = self.0[0][i] * coords.0 + self.0[1][i] * coords.1 + self.0[2][i] * w2
+            result[i] = self.0[2][i] * w2 + self.0[1][i] * coords.1 + self.0[0][i] * coords.0;
         }
 
         result
@@ -105,13 +103,13 @@ pub struct FloatInterpolator([Float; 3]);
 
 impl Interpolator<Float> for FloatInterpolator {
     fn new(p0: Float, p1: Float, p2: Float) -> Self {
-        FloatInterpolator([p0, p1, p2])
+        Self([p0, p1, p2])
     }
 
     fn interpolate(&self, coords: BaryCoords) -> Float {
         let w2 = 1.0 - coords.0 - coords.1;
 
-        self.0[0] * coords.0 + self.0[1] * coords.1 + self.0[2] * w2
+        self.0[2] * w2 + self.0[1] * coords.1 + self.0[0] * coords.0
     }
 }
 
