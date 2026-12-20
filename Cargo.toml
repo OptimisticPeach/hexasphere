@@ -1,6 +1,6 @@
 [package]
 name = "hexasphere"
-version = "21.0.0"
+version = "21.0.0-rc.1"
 authors = ["OptimisticPeach <patrikbuhring@gmail.com>"]
 edition = "2024"
 description = """
