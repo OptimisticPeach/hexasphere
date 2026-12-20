@@ -1,15 +1,15 @@
 [package]
 name = "hexasphere"
-version = "20.0.0"
+version = "21.0.0-rc.1"
 authors = ["OptimisticPeach <patrikbuhring@gmail.com>"]
-edition = "2021"
+edition = "2024"
 description = """
-A library to evenly tile hexagons on a sphere.
+A library to subdivide meshes in interesting ways.
 """
 readme = "readme.md"
 repository = "https://github.com/OptimisticPeach/hexasphere.git"
 license = "MIT OR Apache-2.0"
-keywords = ["gamedev", "graphics", "hexagons", "sphere", "math"]
+keywords = ["gamedev", "graphics", "mesh", "sphere", "math"]
 categories = [
     "algorithms",
     "data-structures",
@@ -22,13 +22,18 @@ categories = [
 
 [features]
 default = ["std"]
-std = ["glam/std", "tinyvec?/std"]
-adjacency = ["dep:tinyvec"]
-shape-extras = []
+std = ["glam/std", "dep:rustc-hash"]
 libm = ["dep:libm", "glam/libm"]
+v64 = ["glam/i64", "glam/f64"]
+
+# Note: not for users, just for an internal tool!
+gallery = ["dep:monstertruck-mesh"]
 
 [dependencies]
 constgebra = { version = "0.1.4", default-features = false }
-glam = { version = "0.34.2", default-features = false }
+glam = { version = "0.34.2", default-features = false, features = ["i32"] }
 libm = { version = "0.2", optional = true }
-tinyvec = { version = "1.8.1", optional = true, default-features = false }
+rustc-hash = { version = "2.1.4", optional = true }
+
+# Note: not for users, just for an internal tool!
+monstertruck-mesh = { version = "=0.4.3", optional = true }
