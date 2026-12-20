@@ -23,6 +23,8 @@ Fully configurable geodesic polyhedron subdivision as seen on the parameters of
   - Linear interpolation
   - Normalized linear interpolation
 
+Check out the [gallery](https://github.com/OptimisticPeach/hexasphere/blob/master/gallery.md)!
+
 ### `no_std` support
 
 `no_std` support can be enabled by compiling with `--no-default-features` to
