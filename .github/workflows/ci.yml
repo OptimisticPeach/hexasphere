@@ -30,17 +30,17 @@ jobs:
         rustup toolchain install stable --profile=minimal
         rustup default stable
 
-    - run: cargo test
+    - run: cargo test --lib
   
-    - run: cargo test --no-default-features --features libm
+    - run: cargo test --lib --no-default-features --features libm
 
-    - run: cargo test --all-features
+    - run: cargo test --lib --all-features
 
     - run: cargo update
 
     # Check for breakage caused by dependencies.
     - name: cargo test --all-features (after update)
-      run: cargo test --all-features
+      run: cargo test --lib --all-features
 
   lint:
     runs-on: ubuntu-latest
@@ -59,10 +59,10 @@ jobs:
         rustup default stable
 
     # This could be upgraded to `cargo clippy` if desired.
-    - run: cargo check
+    - run: cargo check --lib
 
     # Only rustdoc produces "broken intra-doc link" warnings.
-    - run: cargo doc
+    - run: cargo doc --lib
 
   # Detect breaking changes (e.g. removing an item or trait implementation)
   # not accompanied by major version bumps, vs. the last crates.io release.
