@@ -26,8 +26,14 @@ std = ["glam/std", "dep:rustc-hash"]
 libm = ["dep:libm", "glam/libm"]
 v64 = ["glam/i64", "glam/f64"]
 
+# Note: not for users, just for an internal tool!
+gallery = ["dep:monstertruck-mesh"]
+
 [dependencies]
 constgebra = { version = "0.1.4", default-features = false }
 glam = { version = "0.34.2", default-features = false, features = ["i32"] }
 libm = { version = "0.2", optional = true }
 rustc-hash = { version = "2.1.4", optional = true }
+
+# Note: not for users, just for an internal tool!
+monstertruck-mesh = { version = "=0.4.3", optional = true }

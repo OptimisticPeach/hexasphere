@@ -69,7 +69,7 @@ pub mod cube {
         ]
     };
 
-    pub const TRIANGLES: &[[UInt; 3]; 12] = &[
+    pub const TRIANGLES: [[UInt; 3]; 12] = [
         // Back
         [0, 2, 3],
         [0, 3, 1],
@@ -177,8 +177,6 @@ pub mod icosahedron {
         [8, 9, 11],  //18
         [9, 10, 11], //19
     ];
-
-    pub const EDGES: usize = 30;
 }
 
 #[cfg(test)]
